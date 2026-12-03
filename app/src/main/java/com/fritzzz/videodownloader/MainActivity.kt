@@ -85,7 +85,7 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                     Icon(Icons.Default.ContentPaste, null); Spacer(Modifier.width(8.dp)); Text("Paste link")
                 }
                 Button(
-                    enabled = url.startsWith("https://") || url.startsWith("http://") && !detecting,
+                    enabled = (url.startsWith("https://") || url.startsWith("http://")) && !detecting,
                     onClick = {
                         detecting = true; status = "Inspecting source formats…"
                         scope.launch {
@@ -169,6 +169,27 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
 
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                     Text(status, Modifier.padding(16.dp))
+                }
+                HorizontalDivider()
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Recent downloads", style = MaterialTheme.typography.titleMedium)
+                    TextButton(onClick = { history = DownloadHistory.latest(context) }) { Text("Refresh") }
+                }
+                if (history.isEmpty()) {
+                    Text("Your download history will appear here.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    history.forEach { (historyUrl, historyStatus) ->
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                                Text(historyStatus, style = MaterialTheme.typography.labelLarge)
+                                Text(historyUrl, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                            }
+                        }
+                    }
                 }
                 HorizontalDivider()
                 Text("DRM-protected, private or unsupported sources may not be available. Download only content you have permission to save.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

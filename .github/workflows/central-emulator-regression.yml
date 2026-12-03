@@ -1,5 +1,5 @@
 name: Central Android Emulator Regression
-# Uses the reusable APK validation, UI capture, permission handling, and foreground-intent checks in Emulator_Android.
+# Uses the reusable APK validation, split-APK installation, UI capture, permission handling, and foreground-intent checks in Emulator_Android.
 
 on:
   push:

@@ -31,6 +31,7 @@ class DownloadService : Service() {
     @Volatile private var processId: String? = null
     @Volatile private var cancelledProcessId: String? = null
     @Volatile private var currentUrl: String? = null
+    @Volatile private var timedOutProcessId: String? = null
     private var pendingDownloads: Int = 0
     private var latestStartId: Int = 0
     private var cancelNextQueued: Boolean = false
@@ -226,9 +227,18 @@ class DownloadService : Service() {
                         notification("Saved in Downloads/VideoDownloader.", 100, false)
                     )
                 } catch (e: Exception) {
-                    val wasCancelled = cancelledProcessId == id
-                    val result = if (wasCancelled) "Cancelled" else "Failed: ${e.message ?: "unknown error"}"
-                    val message = if (wasCancelled) "Download cancelled." else "Download failed: ${e.message ?: "Unknown error"}"
+                    val exceededServiceLimit = timedOutProcessId == id
+                    val wasCancelled = cancelledProcessId == id && !exceededServiceLimit
+                    val result = when {
+                        exceededServiceLimit -> "Failed: Android 15 foreground-service time limit reached"
+                        wasCancelled -> "Cancelled"
+                        else -> "Failed: ${e.message ?: "unknown error"}"
+                    }
+                    val message = when {
+                        exceededServiceLimit -> "Download stopped: Android foreground-service time limit reached."
+                        wasCancelled -> "Download cancelled."
+                        else -> "Download failed: ${e.message ?: "Unknown error"}"
+                    }
                     runCatching { DownloadHistory.add(this@DownloadService, url, result) }
                     getSystemService(NotificationManager::class.java).notify(
                         NOTIFICATION_ID,
@@ -238,6 +248,7 @@ class DownloadService : Service() {
                     processId = null
                     currentUrl = null
                     cancelledProcessId = null
+                    timedOutProcessId = null
                     runCatching { temporaryFolder?.deleteRecursively() }
                     val stopStartId = synchronized(this@DownloadService) {
                         pendingDownloads = (pendingDownloads - 1).coerceAtLeast(0)
@@ -269,6 +280,7 @@ class DownloadService : Service() {
         }
         val activeId = processId
         if (activeId != null) {
+            timedOutProcessId = activeId
             cancelledProcessId = activeId
             runCatching { YoutubeDL.getInstance().destroyProcessById(activeId) }
         }

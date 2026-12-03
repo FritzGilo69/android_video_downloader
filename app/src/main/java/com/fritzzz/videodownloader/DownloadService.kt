@@ -18,7 +18,7 @@ class DownloadService : Service() {
  override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
   val url = intent?.getStringExtra(EXTRA_URL) ?: run { stopSelf(startId); return START_NOT_STICKY }
   val quality = intent.getStringExtra(EXTRA_QUALITY) ?: "best"
-  val audio = intent.getBooleanExtra(EXTRA_AUDIO, false)
+  val audio = intent.getBooleanExtra(EXTRA_AUDIO, false)\n  val trimStart = intent.getStringExtra(EXTRA_TRIM_START).orEmpty()\n  val trimEnd = intent.getStringExtra(EXTRA_TRIM_END).orEmpty()
   createChannel(); startForeground(NOTIFICATION_ID, notification("Preparing download", 0, true))
   scope.launch {
    val id = "download-" + startId; processId = id
@@ -27,7 +27,7 @@ class DownloadService : Service() {
     folder.mkdirs()
     val request = YoutubeDLRequest(url)
     request.addOption("-o", File(folder, "%(title).180B.%(ext)s").absolutePath)
-    request.addOption("--no-playlist"); request.addOption("--newline"); request.addOption("--no-mtime")
+    request.addOption("--no-playlist"); request.addOption("--newline"); request.addOption("--no-mtime")\n    if (trimStart.isNotBlank() && trimEnd.isNotBlank()) { request.addOption("--download-sections", "*" + trimStart + "-" + trimEnd); request.addOption("--force-keyframes-at-cuts") }
     if (audio) {
      request.addOption("-x"); request.addOption("--audio-format", "mp3"); request.addOption("--audio-quality", "0")
     } else {
@@ -57,5 +57,5 @@ class DownloadService : Service() {
  override fun onDestroy() { processId?.let { runCatching { YoutubeDL.getInstance().destroyProcessById(it) } }; scope.cancel(); super.onDestroy() }
  private fun createChannel() { if (Build.VERSION.SDK_INT >= 26) getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL, "Downloads", NotificationManager.IMPORTANCE_LOW)) }
  private fun notification(msg: String, progress: Int, ongoing: Boolean): Notification = NotificationCompat.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.stat_sys_download).setContentTitle("Video Downloader").setContentText(msg).setProgress(100, progress, false).setOngoing(ongoing).build()
- companion object { const val EXTRA_URL = "url"; const val EXTRA_QUALITY = "quality"; const val EXTRA_AUDIO = "audio"; private const val CHANNEL = "video_downloads"; private const val NOTIFICATION_ID = 4102 }
+ companion object { const val EXTRA_URL = "url"; const val EXTRA_QUALITY = "quality"; const val EXTRA_AUDIO = "audio"; const val EXTRA_TRIM_START = "trim_start"; const val EXTRA_TRIM_END = "trim_end"; private const val CHANNEL = "video_downloads"; private const val NOTIFICATION_ID = 4102 }
 }

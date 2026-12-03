@@ -43,7 +43,7 @@ class MainActivity : ComponentActivity() {
         incoming = readIncoming(intent)
     }
     private fun readIncoming(i: Intent?): String = when (i?.action) {
-        Intent.ACTION_SEND -> i.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+        Intent.ACTION_SEND -> i.getStringExtra(Intent.EXTRA_TEXT)?.let { DownloadRules.extractHttpUrl(it) ?: it }.orEmpty()
         Intent.ACTION_VIEW -> i.dataString.orEmpty()
         else -> ""
     }
@@ -89,12 +89,12 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                     placeholder = { Text("https://…") }, leadingIcon = { Icon(Icons.Default.Link, null) }, minLines = 2
                 )
                 OutlinedButton(onClick = {
-                    clipboard.getText()?.text?.let { url = it.trim(); onUrlChange(it.trim()); formats = emptyList(); selectedFormat = "" }
+                    clipboard.getText()?.text?.let { val value = DownloadRules.extractHttpUrl(it) ?: it.trim(); url = value; onUrlChange(value); formats = emptyList(); selectedFormat = "" }
                 }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.ContentPaste, null); Spacer(Modifier.width(8.dp)); Text("Paste link")
                 }
                 Button(
-                    enabled = (url.startsWith("https://") || url.startsWith("http://")) && !detecting,
+                    enabled = DownloadRules.isHttpUrl(url) && !detecting,
                     onClick = {
                         detecting = true; status = "Inspecting source formats…"
                         scope.launch {
@@ -166,7 +166,7 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                         val start = trimStart.toLongOrNull()
                         val end = trimEnd.toLongOrNull()
                         val invalidTrim = (trimStart.isNotBlank() || trimEnd.isNotBlank()) && (start == null || end == null || start < 0 || end <= start)
-                        if (!link.startsWith("https://") && !link.startsWith("http://")) status = "Enter a valid http or https link."
+                        if (!DownloadRules.isHttpUrl(link)) status = "Enter a valid http or https link."
                         else if (invalidTrim) status = "End time must be greater than start time."
                         else {
                             val i = Intent(context, DownloadService::class.java).apply {
@@ -181,7 +181,7 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = url.startsWith("http://") || url.startsWith("https://")
+                    enabled = DownloadRules.isHttpUrl(url)
                 ) { Icon(Icons.Default.Download, null); Spacer(Modifier.width(8.dp)); Text("Start download") }
 
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {

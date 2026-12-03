@@ -70,20 +70,8 @@ class DownloadService : Service() {
                     request.addOption("--newline")
                     request.addOption("--no-mtime")
 
-                    val hasTrimStart = trimStart.isNotBlank()
-                    val hasTrimEnd = trimEnd.isNotBlank()
-                    if (hasTrimStart != hasTrimEnd) {
-                        error("Both trim start and end times are required.")
-                    }
-                    if (hasTrimStart && hasTrimEnd) {
-                        val startSeconds = trimStart.toLongOrNull()
-                            ?: error("Trim start must be a valid number of seconds.")
-                        val endSeconds = trimEnd.toLongOrNull()
-                            ?: error("Trim end must be a valid number of seconds.")
-                        if (startSeconds < 0 || endSeconds <= startSeconds) {
-                            error("Trim end must be greater than trim start.")
-                        }
-                        request.addOption("--download-sections", "*$startSeconds-$endSeconds")
+                    DownloadRules.parseTrimRange(trimStart, trimEnd)?.let { range ->
+                        request.addOption("--download-sections", "*${range.startSeconds}-${range.endSeconds}")
                         request.addOption("--force-keyframes-at-cuts")
                     }
 
@@ -112,15 +100,8 @@ class DownloadService : Service() {
 
                     // Only publish actual media. yt-dlp may also leave metadata, subtitles,
                     // thumbnails, and other sidecars in the output directory.
-                    val mediaExtensions = setOf(
-                        "mp4", "m4v", "mkv", "webm", "mov", "avi", "flv", "3gp",
-                        "mp3", "m4a", "aac", "opus", "ogg", "oga", "wav", "flac"
-                    )
                     val outputs = folder.listFiles()?.filter { file ->
-                        file.isFile && file.extension.lowercase() in mediaExtensions &&
-                            !file.name.endsWith(".part", ignoreCase = true) &&
-                            !file.name.endsWith(".ytdl", ignoreCase = true) &&
-                            !file.name.endsWith(".temp", ignoreCase = true)
+                        file.isFile && DownloadRules.isPublishableMediaFileName(file.name)
                     }?.sortedBy { it.name }.orEmpty()
                     if (outputs.isEmpty()) error("The media engine finished without producing an output file.")
 
@@ -203,35 +184,17 @@ class DownloadService : Service() {
         super.onDestroy()
     }
 
-    private fun uniqueLegacyDestination(directory: File, fileName: String): File {
-        val original = File(directory, fileName)
-        if (!original.exists()) return original
-        val base = original.nameWithoutExtension
-        val extension = original.extension
-        var suffix = 1
-        while (true) {
-            val candidateName = if (extension.isEmpty()) "$base ($suffix)" else "$base ($suffix).$extension"
-            val candidate = File(directory, candidateName)
-            if (!candidate.exists()) return candidate
-            suffix++
-        }
-    }
+    private fun uniqueLegacyDestination(directory: File, fileName: String): File =
+        File(directory, DownloadRules.uniqueFileName(fileName) { File(directory, it).exists() })
 
     private fun uniqueMediaStoreName(fileName: String): String {
-        val base = fileName.substringBeforeLast('.', fileName)
-        val extension = fileName.substringAfterLast('.', "")
         val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
-        var candidate = fileName
-        var suffix = 1
-        while (true) {
+        return DownloadRules.uniqueFileName(fileName) { candidate ->
             val selection = MediaStore.MediaColumns.DISPLAY_NAME + " = ? AND " + MediaStore.MediaColumns.RELATIVE_PATH + " = ?"
             val args = arrayOf(candidate, Environment.DIRECTORY_DOWNLOADS + "/VideoDownloader/")
-            val exists = contentResolver.query(collection, arrayOf(MediaStore.MediaColumns._ID), selection, args, null)?.use {
+            contentResolver.query(collection, arrayOf(MediaStore.MediaColumns._ID), selection, args, null)?.use {
                 it.moveToFirst()
             } ?: false
-            if (!exists) return candidate
-            candidate = if (extension.isEmpty()) "$base ($suffix)" else "$base ($suffix).$extension"
-            suffix++
         }
     }
 

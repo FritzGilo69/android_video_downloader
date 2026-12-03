@@ -30,6 +30,7 @@ class DownloadService : Service() {
     private val queueMutex = Mutex()
     @Volatile private var processId: String? = null
     @Volatile private var cancelledProcessId: String? = null
+    private var pendingDownloads: Int = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -55,6 +56,7 @@ class DownloadService : Service() {
         val trimStart = intent.getStringExtra(EXTRA_TRIM_START).orEmpty()
         val trimEnd = intent.getStringExtra(EXTRA_TRIM_END).orEmpty()
 
+        synchronized(this) { pendingDownloads++ }
         createChannel()
         startForeground(NOTIFICATION_ID, notification("Added to download queue", 0, true))
         scope.launch {
@@ -189,7 +191,11 @@ class DownloadService : Service() {
                     processId = null
                     cancelledProcessId = null
                     runCatching { temporaryFolder?.deleteRecursively() }
-                    stopSelf(startId)
+                    val noPendingDownloads = synchronized(this@DownloadService) {
+                        pendingDownloads = (pendingDownloads - 1).coerceAtLeast(0)
+                        pendingDownloads == 0
+                    }
+                    if (noPendingDownloads) stopSelf()
                 }
             }
         }

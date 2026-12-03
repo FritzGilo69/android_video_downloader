@@ -233,6 +233,10 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                                 putExtra(DownloadService.EXTRA_AUDIO, audio)
                                 putExtra(DownloadService.EXTRA_PLAYLIST, includePlaylist)
                                 putExtra(DownloadService.EXTRA_FORMAT_ID, selectedFormat)
+                                putExtra(
+                                    DownloadService.EXTRA_FORMAT_HAS_AUDIO,
+                                    formats.firstOrNull { it.id == selectedFormat }?.hasAudio == true
+                                )
                                 putExtra(DownloadService.EXTRA_TRIM_START, trimStart)
                                 putExtra(DownloadService.EXTRA_TRIM_END, trimEnd)
                             }

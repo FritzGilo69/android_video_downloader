@@ -2,6 +2,7 @@ package com.fritzzz.videodownloader
 
 import android.app.Notification
 import android.app.NotificationChannel
+import android.app.PendingIntent
 import android.app.NotificationManager
 import android.app.Service
 import android.content.ContentValues
@@ -28,10 +29,23 @@ class DownloadService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val queueMutex = Mutex()
     @Volatile private var processId: String? = null
+    @Volatile private var cancelledProcessId: String? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_CANCEL_CURRENT) {
+            val activeId = processId
+            if (activeId != null) {
+                cancelledProcessId = activeId
+                getSystemService(NotificationManager::class.java).notify(
+                    NOTIFICATION_ID,
+                    notification("Cancelling download…", 0, true)
+                )
+                runCatching { YoutubeDL.getInstance().destroyProcessById(activeId) }
+            }
+            return START_NOT_STICKY
+        }
         val url = intent?.getStringExtra(EXTRA_URL) ?: run {
             stopSelf(startId)
             return START_NOT_STICKY
@@ -163,13 +177,17 @@ class DownloadService : Service() {
                         notification("Saved in Downloads/VideoDownloader.", 100, false)
                     )
                 } catch (e: Exception) {
-                    DownloadHistory.add(this@DownloadService, url, "Failed: ${e.message ?: "unknown error"}")
+                    val wasCancelled = cancelledProcessId == id
+                    val result = if (wasCancelled) "Cancelled" else "Failed: ${e.message ?: "unknown error"}"
+                    val message = if (wasCancelled) "Download cancelled." else "Download failed: ${e.message ?: "Unknown error"}"
+                    DownloadHistory.add(this@DownloadService, url, result)
                     getSystemService(NotificationManager::class.java).notify(
                         NOTIFICATION_ID,
-                        notification("Download failed: ${e.message ?: "Unknown error"}", 0, false)
+                        notification(message, 0, false)
                     )
                 } finally {
                     processId = null
+                    cancelledProcessId = null
                     runCatching { temporaryFolder?.deleteRecursively() }
                     stopSelf(startId)
                 }
@@ -205,17 +223,28 @@ class DownloadService : Service() {
         }
     }
 
-    private fun notification(message: String, progress: Int, ongoing: Boolean): Notification =
-        NotificationCompat.Builder(this, CHANNEL)
+    private fun notification(message: String, progress: Int, ongoing: Boolean): Notification {
+        val builder = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle("Video Downloader")
             .setContentText(message)
             .setProgress(100, progress, false)
             .setOngoing(ongoing)
-            .build()
+        if (ongoing) {
+            val cancelIntent = Intent(this, DownloadService::class.java).setAction(ACTION_CANCEL_CURRENT)
+            val cancelPendingIntent = PendingIntent.getService(
+                this,
+                4103,
+                cancelIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder.addAction(android.R.drawable.ic_menu_close_clear_cancel, "Cancel", cancelPendingIntent)
+        }
+        return builder.build()
+    }
 
     companion object {
-        const val EXTRA_URL = "url"
+        const val ACTION_CANCEL_CURRENT = "com.fritzzz.videodownloader.CANCEL_CURRENT"\n        const val EXTRA_URL = "url"
         const val EXTRA_AUDIO = "audio"
         const val EXTRA_FORMAT_ID = "format_id"
         const val EXTRA_TRIM_START = "trim_start"

@@ -70,7 +70,7 @@ class DownloadService : Service() {
                         request.addOption("--merge-output-format", "mp4")
                     }
 
-                    YoutubeDL.getInstance().execute(request, id) { progress, eta, _ ->
+                    YoutubeDL.getInstance().execute(request, id, false) { progress, eta, _ ->
                         val pct = progress.toInt().coerceIn(0, 100)
                         val etaText = if (eta > 0) " · ${eta}s left" else ""
                         getSystemService(NotificationManager::class.java).notify(

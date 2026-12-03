@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Environment
 import android.os.IBinder
 import android.provider.MediaStore
+import android.provider.DocumentsContract
 import android.webkit.MimeTypeMap
 import androidx.core.app.NotificationCompat
 import com.yausername.youtubedl_android.YoutubeDL
@@ -163,7 +164,28 @@ class DownloadService : Service() {
 
                     outputs.forEach { output ->
                         if (cancelledProcessId == id) error("Download cancelled.")
-                        if (Build.VERSION.SDK_INT >= 29) {
+                        val selectedTree = DownloadDestination.get(this@DownloadService)
+                        if (selectedTree != null) {
+                            val extension = output.extension.lowercase()
+                            val mimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
+                                ?: "application/octet-stream"
+                            val treeDocumentId = DocumentsContract.getTreeDocumentId(selectedTree)
+                            val parentDocument = DocumentsContract.buildDocumentUriUsingTree(selectedTree, treeDocumentId)
+                            val document = DocumentsContract.createDocument(
+                                contentResolver, parentDocument, mimeType, output.name
+                            ) ?: error("Android could not create a file in the selected folder.")
+                            try {
+                                val destination = contentResolver.openOutputStream(document, "w")
+                                    ?: error("Android could not open the selected-folder output stream.")
+                                destination.use { stream ->
+                                    output.inputStream().use { input -> input.copyTo(stream) }
+                                }
+                                if (cancelledProcessId == id) error("Download cancelled.")
+                            } catch (e: Exception) {
+                                runCatching { DocumentsContract.deleteDocument(contentResolver, document) }
+                                throw e
+                            }
+                        } else if (Build.VERSION.SDK_INT >= 29) {
                             val extension = output.extension.lowercase()
                             val mimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
                                 ?: "application/octet-stream"

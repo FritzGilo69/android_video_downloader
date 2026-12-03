@@ -32,19 +32,34 @@ class DownloadService : Service() {
     @Volatile private var cancelledProcessId: String? = null
     private var pendingDownloads: Int = 0
     private var latestStartId: Int = 0
+    private var cancelNextQueued: Boolean = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_CANCEL_CURRENT) {
-            val activeId = processId
+            val activeId = synchronized(this) {
+                val active = processId
+                if (active != null) {
+                    cancelledProcessId = active
+                    active
+                } else {
+                    // Preserve cancellation taps during the handoff between queued jobs.
+                    if (pendingDownloads > 0) cancelNextQueued = true
+                    null
+                }
+            }
             if (activeId != null) {
-                cancelledProcessId = activeId
                 getSystemService(NotificationManager::class.java).notify(
                     NOTIFICATION_ID,
                     notification("Cancelling download…", 0, true)
                 )
                 runCatching { YoutubeDL.getInstance().destroyProcessById(activeId) }
+            } else if (synchronized(this) { cancelNextQueued }) {
+                getSystemService(NotificationManager::class.java).notify(
+                    NOTIFICATION_ID,
+                    notification("Cancelling queued download…", 0, true)
+                )
             }
             return START_NOT_STICKY
         }
@@ -57,18 +72,28 @@ class DownloadService : Service() {
         val trimStart = intent.getStringExtra(EXTRA_TRIM_START).orEmpty()
         val trimEnd = intent.getStringExtra(EXTRA_TRIM_END).orEmpty()
 
-        synchronized(this) {
+        val shouldEnterForeground = synchronized(this) {
+            val wasIdle = pendingDownloads == 0
             pendingDownloads++
             latestStartId = maxOf(latestStartId, startId)
+            wasIdle
         }
-        createChannel()
-        startForeground(NOTIFICATION_ID, notification("Added to download queue", 0, true))
+        if (shouldEnterForeground) {
+            createChannel()
+            startForeground(NOTIFICATION_ID, notification("Added to download queue", 0, true))
+        }
         scope.launch {
             queueMutex.withLock {
                 val id = "download-$startId"
                 var temporaryFolder: File? = null
                 try {
-                    processId = id
+                    synchronized(this@DownloadService) {
+                        processId = id
+                        if (cancelNextQueued) {
+                            cancelledProcessId = id
+                            cancelNextQueued = false
+                        }
+                    }
                     // History persistence must never bypass queue accounting/final cleanup.
                     runCatching { DownloadHistory.add(this@DownloadService, url, "Downloading") }
                     if (Build.VERSION.SDK_INT <= 28 &&

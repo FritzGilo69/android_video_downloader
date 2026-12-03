@@ -105,6 +105,7 @@ class DownloadService : Service() {
                         request.addOption("--merge-output-format", "mp4")
                     }
 
+                    if (cancelledProcessId == id) error("Download cancelled.")
                     YoutubeDL.getInstance().execute(request, id, false) { progress, eta, _ ->
                         val pct = progress.toInt().coerceIn(0, 100)
                         val etaText = if (eta > 0) " · ${eta}s left" else ""
@@ -113,6 +114,7 @@ class DownloadService : Service() {
                             notification("Downloading $pct%$etaText", pct, true)
                         )
                     }
+                    if (cancelledProcessId == id) error("Download cancelled.")
 
                     // Only publish actual media. yt-dlp may also leave metadata, subtitles,
                     // thumbnails, and other sidecars in the output directory.

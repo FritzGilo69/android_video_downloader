@@ -19,3 +19,4 @@ jobs:
       application_id: com.fritzzz.videodownloader
       test_share_intent: true
       test_view_intent: true
+      capture_ui: true

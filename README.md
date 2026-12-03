@@ -5,7 +5,12 @@ Native Android downloader built with Kotlin, Jetpack Compose, yt-dlp and FFmpeg.
 - Share URLs from Android apps or paste links
 - Video quality caps: Best, 4K, 1440p, 1080p, 720p, 480p, 360p
 - Audio-only MP3 extraction
-- Live format discovery: available resolution, codec, FPS and estimated size\n- User-selectable source formats, including video-only streams paired with audio\n- Start/end trimming via FFmpeg-backed yt-dlp sections\n- Serialized download queue and persistent recent-download history\n- Save into `Downloads/VideoDownloader`\n- Foreground download notifications
+- Live format discovery: available resolution, codec, FPS and estimated size
+- User-selectable source formats, including video-only streams paired with audio
+- Start/end trimming via FFmpeg-backed yt-dlp sections
+- Serialized download queue and persistent recent-download history
+- Save into `Downloads/VideoDownloader`
+- Foreground download notifications
 - Local-first processing
 
 ## Build

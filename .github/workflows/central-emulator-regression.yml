@@ -65,7 +65,8 @@ jobs:
           emulator-boot-timeout: 900
           disable-animations: true
           script: |
-            set -euo pipefail
+            # android-emulator-runner executes this script with /bin/sh, not bash.
+            set -eu
             mkdir -p emulator-evidence
             adb install -r "$APK"
             adb shell pm grant "$APP_ID" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true

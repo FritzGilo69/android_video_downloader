@@ -30,6 +30,7 @@ class DownloadService : Service() {
     private val queueMutex = Mutex()
     @Volatile private var processId: String? = null
     @Volatile private var cancelledProcessId: String? = null
+    @Volatile private var currentUrl: String? = null
     private var pendingDownloads: Int = 0
     private var latestStartId: Int = 0
     private var cancelNextQueued: Boolean = false
@@ -89,6 +90,7 @@ class DownloadService : Service() {
                 try {
                     synchronized(this@DownloadService) {
                         processId = id
+                        currentUrl = url
                         if (cancelNextQueued) {
                             cancelledProcessId = id
                             cancelNextQueued = false
@@ -234,6 +236,7 @@ class DownloadService : Service() {
                     )
                 } finally {
                     processId = null
+                    currentUrl = null
                     cancelledProcessId = null
                     runCatching { temporaryFolder?.deleteRecursively() }
                     val stopStartId = synchronized(this@DownloadService) {
@@ -247,6 +250,31 @@ class DownloadService : Service() {
             }
         }
         return START_NOT_STICKY
+    }
+
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        // Android 15 limits dataSync foreground services to six hours per rolling day.
+        // Stop synchronously within the system grace period; never leave a timed-out
+        // foreground service running while waiting for coroutine cleanup.
+        val activeUrl = synchronized(this) { currentUrl }
+        if (!activeUrl.isNullOrBlank()) {
+            runCatching {
+                DownloadHistory.add(
+                    this,
+                    activeUrl,
+                    "Failed: Android 15 foreground-service time limit reached"
+                )
+            }
+        }
+        val activeId = processId
+        if (activeId != null) {
+            cancelledProcessId = activeId
+            runCatching { YoutubeDL.getInstance().destroyProcessById(activeId) }
+        }
+        scope.cancel()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
     }
 
     override fun onDestroy() {

@@ -13,14 +13,17 @@ import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob\nimport kotlinx.coroutines.sync.Mutex\nimport kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 class DownloadService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    @Volatile private var processId: String? = null\n    private val queueMutex = Mutex()
+    private val queueMutex = Mutex()
+    @Volatile private var processId: String? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -35,62 +38,62 @@ class DownloadService : Service() {
         val trimEnd = intent.getStringExtra(EXTRA_TRIM_END).orEmpty()
 
         createChannel()
-        startForeground(NOTIFICATION_ID, notification("Preparing download", 0, true))
+        startForeground(NOTIFICATION_ID, notification("Added to download queue", 0, true))
         scope.launch {
-            val id = "download-$startId"
-            processId = id
-            try {
-                // The downloader library supports direct writes to the public Download directory.
-                val folder = File(
-                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-                    "VideoDownloader"
-                )
-                if (!folder.exists() && !folder.mkdirs()) error("Cannot create Downloads/VideoDownloader")
-                val request = YoutubeDLRequest(url)
-                request.addOption("-o", File(folder, "%(title).180B.%(ext)s").absolutePath)
-                request.addOption("--no-playlist")
-                request.addOption("--newline")
-                request.addOption("--no-mtime")
+            queueMutex.withLock {
+                val id = "download-$startId"
+                processId = id
+                DownloadHistory.add(this@DownloadService, url, "Downloading")
+                try {
+                    val downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                    val folder = File(downloads, "VideoDownloader")
+                    if (!folder.exists() && !folder.mkdirs()) error("Cannot create Downloads/VideoDownloader")
 
-                if (trimStart.isNotBlank() && trimEnd.isNotBlank()) {
-                    request.addOption("--download-sections", "*$trimStart-$trimEnd")
-                    request.addOption("--force-keyframes-at-cuts")
-                }
+                    val request = YoutubeDLRequest(url)
+                    request.addOption("-o", File(folder, "%(title).180B.%(ext)s").absolutePath)
+                    request.addOption("--no-playlist")
+                    request.addOption("--newline")
+                    request.addOption("--no-mtime")
 
-                if (audio) {
-                    request.addOption("-x")
-                    request.addOption("--audio-format", "mp3")
-                    request.addOption("--audio-quality", "0")
-                } else {
-                    if (formatId.isNotBlank()) {
-                        // A selected video-only stream is paired with the best available audio stream.
-                        request.addOption("-f", "$formatId+bestaudio/$formatId")
-                    } else {
-                        request.addOption("-f", "bestvideo+bestaudio/best")
+                    if (trimStart.isNotBlank() && trimEnd.isNotBlank()) {
+                        request.addOption("--download-sections", "*$trimStart-$trimEnd")
+                        request.addOption("--force-keyframes-at-cuts")
                     }
-                    request.addOption("--merge-output-format", "mp4")
-                }
 
-                DownloadHistory.add(this@DownloadService, url, "Downloading")\n                YoutubeDL.getInstance().execute(request, id) { progress, eta, _ ->
-                    val pct = progress.toInt().coerceIn(0, 100)
-                    val etaText = if (eta > 0) " · ${eta}s left" else ""
+                    if (audio) {
+                        request.addOption("-x")
+                        request.addOption("--audio-format", "mp3")
+                        request.addOption("--audio-quality", "0")
+                    } else {
+                        if (formatId.isNotBlank()) request.addOption("-f", "$formatId+bestaudio/$formatId")
+                        else request.addOption("-f", "bestvideo+bestaudio/best")
+                        request.addOption("--merge-output-format", "mp4")
+                    }
+
+                    YoutubeDL.getInstance().execute(request, id) { progress, eta, _ ->
+                        val pct = progress.toInt().coerceIn(0, 100)
+                        val etaText = if (eta > 0) " · ${eta}s left" else ""
+                        getSystemService(NotificationManager::class.java).notify(
+                            NOTIFICATION_ID,
+                            notification("Downloading $pct%$etaText", pct, true)
+                        )
+                    }
+
+                    DownloadHistory.add(this@DownloadService, url, "Completed")
                     getSystemService(NotificationManager::class.java).notify(
                         NOTIFICATION_ID,
-                        notification("Downloading $pct%$etaText", pct, true)
+                        notification("Saved in Downloads/VideoDownloader.", 100, false)
                     )
+                } catch (e: Exception) {
+                    DownloadHistory.add(this@DownloadService, url, "Failed: ${e.message ?: "unknown error"}")
+                    getSystemService(NotificationManager::class.java).notify(
+                        NOTIFICATION_ID,
+                        notification("Download failed: ${e.message ?: "Unknown error"}", 0, false)
+                    )
+                } finally {
+                    processId = null
+                    stopSelf(startId)
                 }
-                getSystemService(NotificationManager::class.java).notify(
-                    NOTIFICATION_ID,
-                    notification("Download finished. Saved in Downloads/VideoDownloader.", 100, false)
-                )
-            } catch (e: Exception) {
-                getSystemService(NotificationManager::class.java).notify(
-                    NOTIFICATION_ID,
-                    notification("Download failed: ${e.message ?: "Unknown error"}", 0, false)
-                )
-            } finally {
-                processId = null
-                stopSelf(startId)
             }
         }
         return START_NOT_STICKY

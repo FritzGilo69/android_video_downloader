@@ -94,6 +94,10 @@ class DownloadService : Service() {
                             cancelNextQueued = false
                         }
                     }
+                    getSystemService(NotificationManager::class.java).notify(
+                        NOTIFICATION_ID,
+                        notification(if (cancelledProcessId == id) "Cancelling queued download…" else "Starting download…", 0, true)
+                    )
                     // History persistence must never bypass queue accounting/final cleanup.
                     runCatching { DownloadHistory.add(this@DownloadService, url, "Downloading") }
                     if (Build.VERSION.SDK_INT <= 28 &&

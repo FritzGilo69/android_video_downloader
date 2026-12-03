@@ -149,7 +149,10 @@ class DownloadService : Service() {
                                 val published = ContentValues().apply {
                                     put(MediaStore.MediaColumns.IS_PENDING, 0)
                                 }
-                                contentResolver.update(uri, published, null, null)
+                                val updatedRows = contentResolver.update(uri, published, null, null)
+                                if (updatedRows != 1) {
+                                    error("Android could not publish the completed download.")
+                                }
                             } catch (e: Exception) {
                                 contentResolver.delete(uri, null, null)
                                 throw e
@@ -162,7 +165,14 @@ class DownloadService : Service() {
                             if (!publicFolder.exists() && !publicFolder.mkdirs()) {
                                 error("Cannot create Downloads/VideoDownloader.")
                             }
-                            output.copyTo(uniqueLegacyDestination(publicFolder, output.name), overwrite = false)
+                            val destination = uniqueLegacyDestination(publicFolder, output.name)
+                            try {
+                                output.copyTo(destination, overwrite = false)
+                            } catch (e: Exception) {
+                                // Do not leave a truncated file that looks like a completed download.
+                                runCatching { destination.delete() }
+                                throw e
+                            }
                         }
                     }
 

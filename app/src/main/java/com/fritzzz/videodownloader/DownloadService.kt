@@ -246,7 +246,7 @@ class DownloadService : Service() {
                     runCatching { DownloadHistory.add(this@DownloadService, url, "Completed") }
                     getSystemService(NotificationManager::class.java).notify(
                         NOTIFICATION_ID,
-                        notification("Saved in Downloads/VideoDownloader.", 100, false)
+                        notification(if (DownloadDestination.get(this@DownloadService) != null) "Saved to selected folder." else "Saved in Downloads/VideoDownloader.", 100, false)
                     )
                 } catch (e: Exception) {
                     val exceededServiceLimit = timedOutProcessId == id

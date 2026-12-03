@@ -132,9 +132,17 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                 if (title.isNotBlank()) Text(title, style = MaterialTheme.typography.titleMedium)
                 Text("Download type", style = MaterialTheme.typography.titleMedium)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    FilterChip(selected = !audio, onClick = { audio = false }, label = { Text("Video") })
+                    FilterChip(selected = !audio, onClick = {
+                        audio = false
+                        selectedFormat = formats.firstOrNull { it.hasVideo && it.hasAudio }?.id
+                            ?: formats.firstOrNull { it.hasVideo }?.id.orEmpty()
+                    }, label = { Text("Video") })
                     Spacer(Modifier.width(8.dp))
-                    FilterChip(selected = audio, onClick = { audio = true }, label = { Text("Audio · MP3") })
+                    FilterChip(selected = audio, onClick = {
+                        audio = true
+                        selectedFormat = formats.firstOrNull { !it.hasVideo && it.hasAudio }?.id
+                            ?: formats.firstOrNull { it.hasAudio }?.id.orEmpty()
+                    }, label = { Text("Audio · MP3") })
                 }
                 if (formats.isNotEmpty()) {
                     val selected = formats.firstOrNull { it.id == selectedFormat }
@@ -212,7 +220,7 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
             title = { Text("Available source formats") },
             text = {
                 Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                    formats.filter { if (audio) !it.hasVideo else it.hasVideo }.forEach { item ->
+                    formats.filter { if (audio) it.hasAudio else it.hasVideo }.forEach { item ->
                         TextButton(onClick = { selectedFormat = item.id; showFormatPicker = false }) {
                             Column(Modifier.fillMaxWidth()) {
                                 Text(item.label, color = MaterialTheme.colorScheme.onSurface)

@@ -47,6 +47,12 @@ class DownloadRulesTest {
         assertTrue(runCatching { DownloadRules.parseTrimRange("91", "90") }.exceptionOrNull() is IllegalArgumentException)
     }
 
+    @Test fun videoFormatSelectorDoesNotAppendDuplicateAudioToCombinedFormats() {
+        assertEquals("18", DownloadRules.videoFormatSelector("18", true))
+        assertEquals("137+bestaudio/137", DownloadRules.videoFormatSelector("137", false))
+        assertTrue(runCatching { DownloadRules.videoFormatSelector("", true) }.exceptionOrNull() is IllegalArgumentException)
+    }
+
     @Test fun onlySupportedMediaFilesArePublishable() {
         assertTrue(DownloadRules.isPublishableMediaFileName("movie.mp4"))
         assertTrue(DownloadRules.isPublishableMediaFileName("track.MP3"))

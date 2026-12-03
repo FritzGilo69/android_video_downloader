@@ -13,14 +13,14 @@ import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.SupervisorJob\nimport kotlinx.coroutines.sync.Mutex\nimport kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.io.File
 
 class DownloadService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    @Volatile private var processId: String? = null
+    @Volatile private var processId: String? = null\n    private val queueMutex = Mutex()
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -71,7 +71,7 @@ class DownloadService : Service() {
                     request.addOption("--merge-output-format", "mp4")
                 }
 
-                YoutubeDL.getInstance().execute(request, id) { progress, eta, _ ->
+                DownloadHistory.add(this@DownloadService, url, "Downloading")\n                YoutubeDL.getInstance().execute(request, id) { progress, eta, _ ->
                     val pct = progress.toInt().coerceIn(0, 100)
                     val etaText = if (eta > 0) " · ${eta}s left" else ""
                     getSystemService(NotificationManager::class.java).notify(

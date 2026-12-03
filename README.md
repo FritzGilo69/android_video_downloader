@@ -9,7 +9,7 @@ Native Android downloader built with Kotlin, Jetpack Compose, yt-dlp and FFmpeg.
 - Local-first processing
 
 ## Build
-Open in Android Studio with JDK 17 and Android SDK 35. Run `./gradlew assembleDebug`.
+Open in Android Studio with JDK 17 and Android SDK 35. Run `gradle assembleDebug` (or use Android Studio Sync and Build). The repository CI workflow also runs a debug build when Actions is enabled.
 
 ## Limits
 DRM-protected, private, paywalled or login-gated media may be unavailable. Download only media you own or are authorized to save, and follow source-site terms.

@@ -41,7 +41,18 @@ object DownloadRules {
 
     fun videoFormatSelector(formatId: String, selectedFormatHasAudio: Boolean): String {
         require(formatId.isNotBlank()) { "A source format ID is required." }
-        return if (selectedFormatHasAudio) formatId else "$formatId+bestaudio/$formatId"
+        // Keep the selected format as the preference, but fall back when a playlist
+        // entry or refreshed source does not expose that exact format ID.
+        return if (selectedFormatHasAudio) {
+            "$formatId/bestvideo+bestaudio/best"
+        } else {
+            "$formatId+bestaudio/$formatId/bestvideo+bestaudio/best"
+        }
+    }
+
+    fun audioFormatSelector(formatId: String, selectedFormatHasAudio: Boolean): String {
+        require(formatId.isNotBlank()) { "A source format ID is required." }
+        return if (selectedFormatHasAudio) "$formatId/bestaudio/best" else "bestaudio/best"
     }
 
     fun isPublishableMediaFileName(fileName: String): Boolean {

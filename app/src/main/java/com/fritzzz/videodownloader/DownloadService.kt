@@ -48,6 +48,7 @@ class DownloadService : Service() {
                 val id = "download-$startId"
                 processId = id
                 DownloadHistory.add(this@DownloadService, url, "Downloading")
+                var temporaryFolder: File? = null
                 try {
                     if (Build.VERSION.SDK_INT <= 28 &&
                         checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
@@ -60,6 +61,7 @@ class DownloadService : Service() {
                         "VideoDownloader"
                     )
                     val folder = File(jobRoot, startId.toString())
+                    temporaryFolder = folder
                     if (!folder.exists() && !folder.mkdirs()) error("Cannot create the temporary download folder.")
 
                     val request = YoutubeDLRequest(url)
@@ -155,7 +157,7 @@ class DownloadService : Service() {
                     )
                 } finally {
                     processId = null
-                    runCatching { File(jobRoot, startId.toString()).deleteRecursively() }
+                    runCatching { temporaryFolder?.deleteRecursively() }
                     stopSelf(startId)
                 }
             }

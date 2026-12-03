@@ -2,7 +2,7 @@ name: Android Emulator Regression
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/nate-product-overhaul]
   workflow_dispatch:
 
 permissions:

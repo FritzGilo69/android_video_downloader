@@ -66,10 +66,11 @@ class DownloadService : Service() {
         scope.launch {
             queueMutex.withLock {
                 val id = "download-$startId"
-                processId = id
-                DownloadHistory.add(this@DownloadService, url, "Downloading")
                 var temporaryFolder: File? = null
                 try {
+                    processId = id
+                    // History persistence must never bypass queue accounting/final cleanup.
+                    runCatching { DownloadHistory.add(this@DownloadService, url, "Downloading") }
                     if (Build.VERSION.SDK_INT <= 28 &&
                         checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
                     ) {
@@ -186,7 +187,8 @@ class DownloadService : Service() {
                     }
 
                     if (cancelledProcessId == id) error("Download cancelled.")
-                    DownloadHistory.add(this@DownloadService, url, "Completed")
+                    // A history-storage failure must not turn a published download into failure.
+                    runCatching { DownloadHistory.add(this@DownloadService, url, "Completed") }
                     getSystemService(NotificationManager::class.java).notify(
                         NOTIFICATION_ID,
                         notification("Saved in Downloads/VideoDownloader.", 100, false)
@@ -195,7 +197,7 @@ class DownloadService : Service() {
                     val wasCancelled = cancelledProcessId == id
                     val result = if (wasCancelled) "Cancelled" else "Failed: ${e.message ?: "unknown error"}"
                     val message = if (wasCancelled) "Download cancelled." else "Download failed: ${e.message ?: "Unknown error"}"
-                    DownloadHistory.add(this@DownloadService, url, result)
+                    runCatching { DownloadHistory.add(this@DownloadService, url, result) }
                     getSystemService(NotificationManager::class.java).notify(
                         NOTIFICATION_ID,
                         notification(message, 0, false)

@@ -29,7 +29,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
  var url by remember(sharedUrl) { mutableStateOf(sharedUrl) }
- var quality by remember { mutableStateOf("best") }; var audio by remember { mutableStateOf(false) }; var status by remember { mutableStateOf("Paste a link or share one from another app.") }
+ var quality by remember { mutableStateOf("best") }; var audio by remember { mutableStateOf(false) }; var trimStart by remember { mutableStateOf("") }; var trimEnd by remember { mutableStateOf("") }; var status by remember { mutableStateOf("Paste a link or share one from another app.") }
  val clipboard = LocalClipboardManager.current; val context = androidx.compose.ui.platform.LocalContext.current
  MaterialTheme(colorScheme = darkColorScheme()) {
   Scaffold(topBar = { TopAppBar(title = { Text("Video Downloader") }) }) { padding ->
@@ -45,6 +45,12 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
      val options = listOf("Best" to "best", "4K" to "2160", "1440p" to "1440", "1080p" to "1080", "720p" to "720", "480p" to "480", "360p" to "360")
      options.chunked(2).forEach { group -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { group.forEach { (label, value) -> FilterChip(selected = quality == value, onClick = { quality = value }, label = { Text(label) }) } } }
      Text("The chosen resolution is a maximum cap; the source must offer it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Text("Trim (optional)", style = MaterialTheme.typography.titleMedium)
+    Text("Enter start and end times in whole seconds. Leave both empty to download the full media.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+     OutlinedTextField(value = trimStart, onValueChange = { trimStart = it.filter(Char::isDigit) }, modifier = Modifier.weight(1f), label = { Text("Start (sec)") }, singleLine = true)
+     OutlinedTextField(value = trimEnd, onValueChange = { trimEnd = it.filter(Char::isDigit) }, modifier = Modifier.weight(1f), label = { Text("End (sec)") }, singleLine = true)
     }
     Button(onClick = {
      val link = url.trim()

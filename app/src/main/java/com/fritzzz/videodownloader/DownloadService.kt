@@ -252,7 +252,8 @@ class DownloadService : Service() {
     }
 
     companion object {
-        const val ACTION_CANCEL_CURRENT = "com.fritzzz.videodownloader.CANCEL_CURRENT"\n        const val EXTRA_URL = "url"
+        const val ACTION_CANCEL_CURRENT = "com.fritzzz.videodownloader.CANCEL_CURRENT"
+        const val EXTRA_URL = "url"
         const val EXTRA_AUDIO = "audio"
         const val EXTRA_FORMAT_ID = "format_id"
         const val EXTRA_TRIM_START = "trim_start"

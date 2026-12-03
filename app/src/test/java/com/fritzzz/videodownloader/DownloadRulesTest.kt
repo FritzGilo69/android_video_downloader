@@ -48,9 +48,15 @@ class DownloadRulesTest {
     }
 
     @Test fun videoFormatSelectorDoesNotAppendDuplicateAudioToCombinedFormats() {
-        assertEquals("18", DownloadRules.videoFormatSelector("18", true))
-        assertEquals("137+bestaudio/137", DownloadRules.videoFormatSelector("137", false))
+        assertEquals("18/bestvideo+bestaudio/best", DownloadRules.videoFormatSelector("18", true))
+        assertEquals("137+bestaudio/137/bestvideo+bestaudio/best", DownloadRules.videoFormatSelector("137", false))
         assertTrue(runCatching { DownloadRules.videoFormatSelector("", true) }.exceptionOrNull() is IllegalArgumentException)
+    }
+
+    @Test fun audioFormatSelectorFallsBackWhenSelectedFormatIsUnavailable() {
+        assertEquals("140/bestaudio/best", DownloadRules.audioFormatSelector("140", true))
+        assertEquals("bestaudio/best", DownloadRules.audioFormatSelector("137", false))
+        assertTrue(runCatching { DownloadRules.audioFormatSelector("", true) }.exceptionOrNull() is IllegalArgumentException)
     }
 
     @Test fun onlySupportedMediaFilesArePublishable() {

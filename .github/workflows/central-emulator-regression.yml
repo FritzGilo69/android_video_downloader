@@ -1,4 +1,5 @@
 name: Central Android Emulator Regression
+# Uses the reusable APK validation and UI evidence harness in Emulator_Android.
 
 on:
   push:

@@ -1,5 +1,7 @@
 package com.fritzzz.videodownloader
 
+import java.net.URI
+
 data class TrimRange(val startSeconds: Long, val endSeconds: Long)
 
 object DownloadRules {
@@ -7,6 +9,19 @@ object DownloadRules {
         "mp4", "m4v", "mkv", "webm", "mov", "avi", "flv", "3gp",
         "mp3", "m4a", "aac", "opus", "ogg", "oga", "wav", "flac"
     )
+
+    fun isHttpUrl(value: String): Boolean {
+        val uri = runCatching { URI(value.trim()) }.getOrNull() ?: return false
+        return (uri.scheme.equals("http", ignoreCase = true) || uri.scheme.equals("https", ignoreCase = true)) &&
+            !uri.host.isNullOrBlank()
+    }
+
+    fun extractHttpUrl(text: String): String? {
+        val candidate = Regex("https?://[^\\s<>\\\"']+", RegexOption.IGNORE_CASE)
+            .find(text)?.value?.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '}')
+            ?: return null
+        return candidate.takeIf(::isHttpUrl)
+    }
 
     fun parseTrimRange(start: String, end: String): TrimRange? {
         val hasStart = start.isNotBlank()

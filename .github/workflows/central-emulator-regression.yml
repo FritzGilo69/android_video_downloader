@@ -1,0 +1,21 @@
+name: Central Android Emulator Regression
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  emulator:
+    uses: FritzGilo69/Emulator_Android/.github/workflows/android-emulator-regression.yml@main
+    with:
+      source_repository: ${{ github.repository }}
+      source_ref: ${{ github.sha }}
+      gradle_module: app
+      build_variant: debug
+      application_id: com.fritzzz.videodownloader
+      test_share_intent: true
+      test_view_intent: true

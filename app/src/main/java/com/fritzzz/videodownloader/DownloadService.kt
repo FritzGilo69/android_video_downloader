@@ -4,10 +4,14 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.content.ContentValues
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Environment
 import android.os.IBinder
+import android.provider.MediaStore
+import android.webkit.MimeTypeMap
 import androidx.core.app.NotificationCompat
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
@@ -45,9 +49,18 @@ class DownloadService : Service() {
                 processId = id
                 DownloadHistory.add(this@DownloadService, url, "Downloading")
                 try {
-                    val downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-                    val folder = File(downloads, "VideoDownloader")
-                    if (!folder.exists() && !folder.mkdirs()) error("Cannot create Downloads/VideoDownloader")
+                    if (Build.VERSION.SDK_INT <= 28 &&
+                        checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        error("Storage permission is required to save files on this Android version.")
+                    }
+
+                    val jobRoot = File(
+                        getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: filesDir,
+                        "VideoDownloader"
+                    )
+                    val folder = File(jobRoot, startId.toString())
+                    if (!folder.exists() && !folder.mkdirs()) error("Cannot create the temporary download folder.")
 
                     val request = YoutubeDLRequest(url)
                     request.addOption("-o", File(folder, "%(title).180B.%(ext)s").absolutePath)
@@ -79,6 +92,56 @@ class DownloadService : Service() {
                         )
                     }
 
+                    val outputs = folder.listFiles()?.filter { file ->
+                        file.isFile &&
+                            !file.name.endsWith(".part", ignoreCase = true) &&
+                            !file.name.endsWith(".ytdl", ignoreCase = true) &&
+                            !file.name.endsWith(".temp", ignoreCase = true)
+                    }.orEmpty()
+                    if (outputs.isEmpty()) error("The media engine finished without producing an output file.")
+
+                    outputs.forEach { output ->
+                        if (Build.VERSION.SDK_INT >= 29) {
+                            val extension = output.extension.lowercase()
+                            val mimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
+                                ?: "application/octet-stream"
+                            val values = ContentValues().apply {
+                                put(MediaStore.MediaColumns.DISPLAY_NAME, output.name)
+                                put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
+                                put(
+                                    MediaStore.MediaColumns.RELATIVE_PATH,
+                                    "${Environment.DIRECTORY_DOWNLOADS}/VideoDownloader"
+                                )
+                                put(MediaStore.MediaColumns.IS_PENDING, 1)
+                            }
+                            val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                                ?: error("Android could not create the Downloads media entry.")
+                            try {
+                                val destination = contentResolver.openOutputStream(uri, "w")
+                                    ?: error("Android could not open the Downloads output stream.")
+                                destination.use { stream ->
+                                    output.inputStream().use { input -> input.copyTo(stream) }
+                                }
+                                val published = ContentValues().apply {
+                                    put(MediaStore.MediaColumns.IS_PENDING, 0)
+                                }
+                                contentResolver.update(uri, published, null, null)
+                            } catch (e: Exception) {
+                                contentResolver.delete(uri, null, null)
+                                throw e
+                            }
+                        } else {
+                            val publicFolder = File(
+                                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                                "VideoDownloader"
+                            )
+                            if (!publicFolder.exists() && !publicFolder.mkdirs()) {
+                                error("Cannot create Downloads/VideoDownloader.")
+                            }
+                            output.copyTo(File(publicFolder, output.name), overwrite = true)
+                        }
+                    }
+
                     DownloadHistory.add(this@DownloadService, url, "Completed")
                     getSystemService(NotificationManager::class.java).notify(
                         NOTIFICATION_ID,
@@ -92,6 +155,7 @@ class DownloadService : Service() {
                     )
                 } finally {
                     processId = null
+                    runCatching { File(jobRoot, startId.toString()).deleteRecursively() }
                     stopSelf(startId)
                 }
             }

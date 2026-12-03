@@ -124,6 +124,7 @@ class DownloadService : Service() {
                     if (outputs.isEmpty()) error("The media engine finished without producing an output file.")
 
                     outputs.forEach { output ->
+                        if (cancelledProcessId == id) error("Download cancelled.")
                         if (Build.VERSION.SDK_INT >= 29) {
                             val extension = output.extension.lowercase()
                             val mimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
@@ -145,6 +146,7 @@ class DownloadService : Service() {
                                 destination.use { stream ->
                                     output.inputStream().use { input -> input.copyTo(stream) }
                                 }
+                                if (cancelledProcessId == id) error("Download cancelled.")
                                 val published = ContentValues().apply {
                                     put(MediaStore.MediaColumns.IS_PENDING, 0)
                                 }
@@ -167,6 +169,10 @@ class DownloadService : Service() {
                             val destination = uniqueLegacyDestination(publicFolder, output.name)
                             try {
                                 output.copyTo(destination, overwrite = false)
+                                if (cancelledProcessId == id) {
+                                    destination.delete()
+                                    error("Download cancelled.")
+                                }
                             } catch (e: Exception) {
                                 // Do not leave a truncated file that looks like a completed download.
                                 runCatching { destination.delete() }
@@ -175,6 +181,7 @@ class DownloadService : Service() {
                         }
                     }
 
+                    if (cancelledProcessId == id) error("Download cancelled.")
                     DownloadHistory.add(this@DownloadService, url, "Completed")
                     getSystemService(NotificationManager::class.java).notify(
                         NOTIFICATION_ID,
@@ -197,7 +204,8 @@ class DownloadService : Service() {
                         pendingDownloads = (pendingDownloads - 1).coerceAtLeast(0)
                         pendingDownloads == 0
                     }
-                    if (noPendingDownloads) stopSelf()
+                    // Protect newer start requests arriving during queue shutdown.
+                    if (noPendingDownloads) stopSelfResult(startId)
                 }
             }
         }

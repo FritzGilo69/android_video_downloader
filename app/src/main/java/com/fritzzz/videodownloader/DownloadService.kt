@@ -31,6 +31,7 @@ class DownloadService : Service() {
     @Volatile private var processId: String? = null
     @Volatile private var cancelledProcessId: String? = null
     private var pendingDownloads: Int = 0
+    private var latestStartId: Int = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -56,7 +57,10 @@ class DownloadService : Service() {
         val trimStart = intent.getStringExtra(EXTRA_TRIM_START).orEmpty()
         val trimEnd = intent.getStringExtra(EXTRA_TRIM_END).orEmpty()
 
-        synchronized(this) { pendingDownloads++ }
+        synchronized(this) {
+            pendingDownloads++
+            latestStartId = maxOf(latestStartId, startId)
+        }
         createChannel()
         startForeground(NOTIFICATION_ID, notification("Added to download queue", 0, true))
         scope.launch {
@@ -200,12 +204,13 @@ class DownloadService : Service() {
                     processId = null
                     cancelledProcessId = null
                     runCatching { temporaryFolder?.deleteRecursively() }
-                    val noPendingDownloads = synchronized(this@DownloadService) {
+                    val stopStartId = synchronized(this@DownloadService) {
                         pendingDownloads = (pendingDownloads - 1).coerceAtLeast(0)
-                        pendingDownloads == 0
+                        if (pendingDownloads == 0) latestStartId else null
                     }
-                    // Protect newer start requests arriving during queue shutdown.
-                    if (noPendingDownloads) stopSelfResult(startId)
+                    // Use the newest start ID: coroutine scheduling can differ from
+                    // the order in which Android delivered queued start requests.
+                    stopStartId?.let { stopSelfResult(it) }
                 }
             }
         }

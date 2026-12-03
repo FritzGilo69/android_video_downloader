@@ -1,0 +1,47 @@
+package com.fritzzz.videodownloader
+
+data class TrimRange(val startSeconds: Long, val endSeconds: Long)
+
+object DownloadRules {
+    private val mediaExtensions = setOf(
+        "mp4", "m4v", "mkv", "webm", "mov", "avi", "flv", "3gp",
+        "mp3", "m4a", "aac", "opus", "ogg", "oga", "wav", "flac"
+    )
+
+    fun parseTrimRange(start: String, end: String): TrimRange? {
+        val hasStart = start.isNotBlank()
+        val hasEnd = end.isNotBlank()
+        require(hasStart == hasEnd) { "Both trim start and end times are required." }
+        if (!hasStart) return null
+
+        val startSeconds = start.toLongOrNull()
+            ?: throw IllegalArgumentException("Trim start must be a valid number of seconds.")
+        val endSeconds = end.toLongOrNull()
+            ?: throw IllegalArgumentException("Trim end must be a valid number of seconds.")
+        require(startSeconds >= 0 && endSeconds > startSeconds) {
+            "Trim end must be greater than trim start."
+        }
+        return TrimRange(startSeconds, endSeconds)
+    }
+
+    fun isPublishableMediaFileName(fileName: String): Boolean {
+        val extension = fileName.substringAfterLast('.', "").lowercase()
+        return extension in mediaExtensions &&
+            !fileName.endsWith(".part", ignoreCase = true) &&
+            !fileName.endsWith(".ytdl", ignoreCase = true) &&
+            !fileName.endsWith(".temp", ignoreCase = true)
+    }
+
+    fun uniqueFileName(fileName: String, exists: (String) -> Boolean): String {
+        if (!exists(fileName)) return fileName
+        val base = fileName.substringBeforeLast('.', fileName)
+        val extension = fileName.substringAfterLast('.', "")
+        var suffix = 1
+        while (true) {
+            val candidate = if (extension.isEmpty()) "$base ($suffix)"
+                else "$base ($suffix).$extension"
+            if (!exists(candidate)) return candidate
+            suffix++
+        }
+    }
+}

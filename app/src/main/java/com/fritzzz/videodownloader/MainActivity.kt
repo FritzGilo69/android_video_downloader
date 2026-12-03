@@ -1,7 +1,10 @@
 package com.fritzzz.videodownloader
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -27,7 +30,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         incoming = readIncoming(intent)
-        setContent { DownloaderScreen(incoming) { incoming = it } }
+        setContent { DownloaderScreen(incoming) { incoming = it } }\n        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {\n            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1001)\n        }
     }
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

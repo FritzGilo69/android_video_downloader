@@ -7,6 +7,8 @@ import android.os.Bundle
 import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -74,6 +76,24 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var history by remember { mutableStateOf(DownloadHistory.latest(context)) }
     val scope = rememberCoroutineScope()
+    var destinationLabel by remember {
+        mutableStateOf(if (DownloadDestination.get(context) == null) "Downloads/VideoDownloader" else "Custom folder selected")
+    }
+    val destinationPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+                DownloadDestination.set(context, uri)
+                destinationLabel = "Custom folder selected"
+                status = "Future downloads will be saved in the selected folder."
+            }.onFailure {
+                status = "Could not keep access to that folder: " + (it.message ?: "permission error")
+            }
+        }
+    }
 
     MaterialTheme(colorScheme = darkColorScheme()) {
         Scaffold(topBar = { TopAppBar(title = { Text("Video Downloader") }) }) { padding ->
@@ -130,6 +150,34 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                 ) { Text(if (detecting) "Checking formats…" else "Detect available formats") }
 
                 if (title.isNotBlank()) Text(title, style = MaterialTheme.typography.titleMedium)
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Download location", style = MaterialTheme.typography.titleMedium)
+                        Text(destinationLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { destinationPicker.launch(null) }, modifier = Modifier.weight(1f)) {
+                                Text("Choose folder")
+                            }
+                            TextButton(onClick = {
+                                runCatching {
+                                    DownloadDestination.get(context)?.let { uri ->
+                                        context.contentResolver.releasePersistableUriPermission(
+                                            uri,
+                                            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                                        )
+                                    }
+                                    DownloadDestination.clear(context)
+                                    destinationLabel = "Downloads/VideoDownloader"
+                                    status = "Default download folder restored."
+                                }.onFailure { status = "Could not reset folder access: " + it.message }
+                            }) { Text("Default") }
+                        }
+                    }
+                }
+
                 Text("Download type", style = MaterialTheme.typography.titleMedium)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     FilterChip(selected = !audio, onClick = {

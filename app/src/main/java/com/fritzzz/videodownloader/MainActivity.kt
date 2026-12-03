@@ -64,6 +64,7 @@ private data class FormatChoice(
 private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
     var url by remember(sharedUrl) { mutableStateOf(sharedUrl) }
     var audio by remember { mutableStateOf(false) }
+    var includePlaylist by remember { mutableStateOf(false) }
     var trimStart by remember { mutableStateOf("") }
     var trimEnd by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("Paste a link or share one from another app.") }
@@ -178,6 +179,14 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                     }
                 }
 
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Include playlist", style = MaterialTheme.typography.titleMedium)
+                        Text("Download all entries when the link points to a playlist.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(checked = includePlaylist, onCheckedChange = { includePlaylist = it })
+                }
+
                 Text("Download type", style = MaterialTheme.typography.titleMedium)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     FilterChip(selected = !audio, onClick = {
@@ -220,6 +229,7 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                             val i = Intent(context, DownloadService::class.java).apply {
                                 putExtra(DownloadService.EXTRA_URL, link)
                                 putExtra(DownloadService.EXTRA_AUDIO, audio)
+                                putExtra(DownloadService.EXTRA_PLAYLIST, includePlaylist)
                                 putExtra(DownloadService.EXTRA_FORMAT_ID, selectedFormat)
                                 putExtra(DownloadService.EXTRA_TRIM_START, trimStart)
                                 putExtra(DownloadService.EXTRA_TRIM_END, trimEnd)

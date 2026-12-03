@@ -39,6 +39,11 @@ object DownloadRules {
         return TrimRange(startSeconds, endSeconds)
     }
 
+    fun videoFormatSelector(formatId: String, selectedFormatHasAudio: Boolean): String {
+        require(formatId.isNotBlank()) { "A source format ID is required." }
+        return if (selectedFormatHasAudio) formatId else "$formatId+bestaudio/$formatId"
+    }
+
     fun isPublishableMediaFileName(fileName: String): Boolean {
         val extension = fileName.substringAfterLast('.', "").lowercase()
         return extension in mediaExtensions &&

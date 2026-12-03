@@ -24,3 +24,4 @@ jobs:
       emulator_api_level: 35
       emulator_profile: pixel_2
       run_instrumentation_tests: false
+      expected_ui_text: "Video Downloader,Detect available formats,Paste link"

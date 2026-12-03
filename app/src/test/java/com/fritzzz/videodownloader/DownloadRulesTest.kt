@@ -7,6 +7,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DownloadRulesTest {
+    @Test fun validatesOnlyAbsoluteHttpUrlsWithHosts() {
+        assertTrue(DownloadRules.isHttpUrl("https://example.com/watch?v=1"))
+        assertTrue(DownloadRules.isHttpUrl("HTTP://example.com/video"))
+        assertFalse(DownloadRules.isHttpUrl("ftp://example.com/file"))
+        assertFalse(DownloadRules.isHttpUrl("https:///missing-host"))
+        assertFalse(DownloadRules.isHttpUrl("not a url"))
+    }
+
+    @Test fun extractsSharedUrlFromSurroundingText() {
+        assertEquals("https://example.com/watch?v=1", DownloadRules.extractHttpUrl("Check this out: https://example.com/watch?v=1."))
+        assertEquals("https://example.com/a", DownloadRules.extractHttpUrl("https://example.com/a)"))
+        assertNull(DownloadRules.extractHttpUrl("No link in this message"))
+    }
+
     @Test fun emptyTrimMeansFullDownload() {
         assertNull(DownloadRules.parseTrimRange("", ""))
         assertNull(DownloadRules.parseTrimRange("  ", ""))

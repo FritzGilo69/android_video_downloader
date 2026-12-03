@@ -71,6 +71,7 @@ class DownloadService : Service() {
             return START_NOT_STICKY
         }
         val audio = intent.getBooleanExtra(EXTRA_AUDIO, false)
+        val includePlaylist = intent.getBooleanExtra(EXTRA_PLAYLIST, false)
         val formatId = intent.getStringExtra(EXTRA_FORMAT_ID).orEmpty()
         val trimStart = intent.getStringExtra(EXTRA_TRIM_START).orEmpty()
         val trimEnd = intent.getStringExtra(EXTRA_TRIM_END).orEmpty()
@@ -121,7 +122,7 @@ class DownloadService : Service() {
 
                     val request = YoutubeDLRequest(url)
                     request.addOption("-o", File(folder, "%(title).180B.%(ext)s").absolutePath)
-                    request.addOption("--no-playlist")
+                    if (includePlaylist) request.addOption("--yes-playlist") else request.addOption("--no-playlist")
                     request.addOption("--newline")
                     request.addOption("--no-mtime")
 
@@ -362,6 +363,7 @@ class DownloadService : Service() {
         const val ACTION_CANCEL_CURRENT = "com.fritzzz.videodownloader.CANCEL_CURRENT"
         const val EXTRA_URL = "url"
         const val EXTRA_AUDIO = "audio"
+        const val EXTRA_PLAYLIST = "playlist"
         const val EXTRA_FORMAT_ID = "format_id"
         const val EXTRA_TRIM_START = "trim_start"
         const val EXTRA_TRIM_END = "trim_end"

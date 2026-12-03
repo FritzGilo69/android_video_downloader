@@ -136,7 +136,11 @@ class DownloadService : Service() {
                         // Respect the audio format selected in the source format picker.
                         // Without this, the UI selection was silently ignored and yt-dlp
                         // always chose its own best audio stream.
-                        if (formatId.isNotBlank()) request.addOption("-f", formatId)
+                        if (formatId.isNotBlank()) {
+                            request.addOption("-f", DownloadRules.audioFormatSelector(formatId, selectedFormatHasAudio))
+                        } else {
+                            request.addOption("-f", "bestaudio/best")
+                        }
                         request.addOption("-x")
                         request.addOption("--audio-format", "mp3")
                         request.addOption("--audio-quality", "0")

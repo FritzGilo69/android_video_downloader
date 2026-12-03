@@ -165,10 +165,12 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                             TextButton(onClick = {
                                 runCatching {
                                     DownloadDestination.get(context)?.let { uri ->
-                                        context.contentResolver.releasePersistableUriPermission(
-                                            uri,
-                                            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                                        )
+                                        runCatching {
+                                            context.contentResolver.releasePersistableUriPermission(
+                                                uri,
+                                                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                                            )
+                                        }
                                     }
                                     DownloadDestination.clear(context)
                                     destinationLabel = "Downloads/VideoDownloader"

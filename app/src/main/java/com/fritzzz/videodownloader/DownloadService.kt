@@ -100,6 +100,7 @@ class DownloadService : Service() {
                     )
                     // History persistence must never bypass queue accounting/final cleanup.
                     runCatching { DownloadHistory.add(this@DownloadService, url, "Downloading") }
+                    if (!DownloadRules.isHttpUrl(url)) error("Enter a valid http or https URL.")
                     if (Build.VERSION.SDK_INT <= 28 &&
                         checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
                     ) {

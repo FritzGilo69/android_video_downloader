@@ -1,5 +1,6 @@
 name: Central Android Emulator Regression
 # Uses the reusable APK validation, split-APK installation, UI capture, permission handling, and foreground-intent checks in Emulator_Android.
+# The reusable workflow runs on Ubuntu 24.04 for reliable KVM-backed emulator startup.
 
 on:
   push:

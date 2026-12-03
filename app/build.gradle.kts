@@ -2,7 +2,7 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id(
 android {
  namespace = "com.fritzzz.videodownloader"
  compileSdk = 35
- defaultConfig { applicationId = "com.fritzzz.videodownloader"; minSdk = 24; targetSdk = 35; versionCode = 1; versionName = "1.0.0" }
+ defaultConfig { applicationId = "com.fritzzz.videodownloader"; minSdk = 24; targetSdk = 35; versionCode = 1; versionName = "1.0.0" }\n ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86") }
  buildFeatures { compose = true }
  compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
  kotlinOptions { jvmTarget = "17" }

@@ -9,7 +9,7 @@ Native Android downloader built with Kotlin, Jetpack Compose, yt-dlp and FFmpeg.
 - User-selectable source formats, including video-only streams paired with audio
 - Start/end trimming via FFmpeg-backed yt-dlp sections
 - Serialized download queue and persistent recent-download history
-- Save into `Downloads/VideoDownloader`
+- Save into `Downloads/VideoDownloader` using MediaStore on Android 10+ (scoped-storage compatible) and legacy file access on older Android versions
 - Foreground download notifications
 - Local-first processing
 

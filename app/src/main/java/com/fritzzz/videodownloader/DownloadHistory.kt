@@ -16,11 +16,24 @@ object DownloadHistory {
             .put("url", url)
             .put("status", status)
             .put("time", System.currentTimeMillis())
-        val updated = JSONArray().put(entry)
-        for (index in 0 until minOf(items.length(), 49)) {
-            updated.put(items.getJSONObject(index))
+        val updated = JSONArray()
+        var replaced = false
+        for (index in 0 until items.length()) {
+            val old = items.optJSONObject(index) ?: continue
+            if (!replaced && old.optString("url") == url) {
+                updated.put(entry)
+                replaced = true
+            } else if (updated.length() < 50) {
+                updated.put(old)
+            }
         }
-        prefs.edit().putString(KEY, updated.toString()).apply()
+        if (!replaced) {
+            val capped = JSONArray().put(entry)
+            for (index in 0 until minOf(updated.length(), 49)) capped.put(updated.getJSONObject(index))
+            prefs.edit().putString(KEY, capped.toString()).apply()
+        } else {
+            prefs.edit().putString(KEY, updated.toString()).apply()
+        }
     }
 
     fun latest(context: Context, limit: Int = 8): List<Pair<String, String>> {

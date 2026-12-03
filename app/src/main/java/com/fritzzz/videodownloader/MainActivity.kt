@@ -61,9 +61,10 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
     var formats by remember { mutableStateOf<List<FormatChoice>>(emptyList()) }
     var selectedFormat by remember { mutableStateOf("") }
     var showFormatPicker by remember { mutableStateOf(false) }
-    var detecting by remember { mutableStateOf(false) }\n    var history by remember { mutableStateOf(DownloadHistory.latest(context)) }
+    var detecting by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
     val context = androidx.compose.ui.platform.LocalContext.current
+    var history by remember { mutableStateOf(DownloadHistory.latest(context)) }
     val scope = rememberCoroutineScope()
 
     MaterialTheme(colorScheme = darkColorScheme()) {

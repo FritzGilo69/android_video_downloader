@@ -34,7 +34,7 @@ class DownloadService : Service() {
     private val transferGate = Mutex()
     private var activeTransfers = 0
     private val processIds = java.util.concurrent.ConcurrentHashMap<String, String>()
-    private val scheduledDownloadIds = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+    private val scheduledDownloadCounts = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicInteger>()
     private val activeUrls = java.util.concurrent.ConcurrentHashMap<String, String>()
     private val cancelledProcessIds = java.util.Collections.synchronizedSet(mutableSetOf<String>())
     private val pausedDownloadIds = java.util.Collections.synchronizedSet(mutableSetOf<String>())
@@ -65,7 +65,7 @@ class DownloadService : Service() {
                         }
                         if (activeProcess != null) {
                             runCatching { YoutubeDL.getInstance().destroyProcessById(activeProcess) }
-                        } else if (!scheduledDownloadIds.contains(requestedId)) {
+                        } else if (!scheduledDownloadCounts.containsKey(requestedId)) {
                             // A RUNNING row with no worker belongs to a process that died.
                             dao.setStatus(requestedId, "PAUSED", System.currentTimeMillis())
                             pausedDownloadIds.remove(requestedId)
@@ -99,7 +99,7 @@ class DownloadService : Service() {
                         }
                         if (activeProcess != null) {
                             runCatching { YoutubeDL.getInstance().destroyProcessById(activeProcess) }
-                        } else if (!scheduledDownloadIds.contains(requestedId)) {
+                        } else if (!scheduledDownloadCounts.containsKey(requestedId)) {
                             // A RUNNING row with no worker belongs to a process that died.
                             dao.setStatus(requestedId, "CANCELLED", System.currentTimeMillis())
                             cancelledDownloadIds.remove(requestedId)
@@ -179,7 +179,9 @@ class DownloadService : Service() {
             createChannel()
             startForeground(NOTIFICATION_ID, notification("Added to download queue", 0, true))
         }
-        scheduledDownloadIds.add(downloadId)
+        scheduledDownloadCounts.compute(downloadId) { _, count ->
+            (count ?: java.util.concurrent.atomic.AtomicInteger()).also { it.incrementAndGet() }
+        }
         scope.launch {
             var hasSlot = false
             try {
@@ -234,7 +236,7 @@ class DownloadService : Service() {
                         )
                     }
                 }
-                scheduledDownloadIds.remove(downloadId)
+                unregisterScheduledDownload(downloadId)
                 val stopId = synchronized(this@DownloadService) {
                     pendingDownloads = (pendingDownloads - 1).coerceAtLeast(0)
                     if (pendingDownloads == 0) latestStartId else null
@@ -484,7 +486,7 @@ class DownloadService : Service() {
                         notification(message, 0, false, downloadId)
                     )
                 } finally {
-                    scheduledDownloadIds.remove(downloadId)
+                    unregisterScheduledDownload(downloadId)
                     processIds.remove(downloadId)
                     activeUrls.remove(downloadId)
                     cancelledDownloadIds.remove(downloadId)
@@ -507,6 +509,12 @@ class DownloadService : Service() {
             }
         }
         return START_NOT_STICKY
+    }
+
+    private fun unregisterScheduledDownload(downloadId: String) {
+        scheduledDownloadCounts.computeIfPresent(downloadId) { _, count ->
+            if (count.decrementAndGet() <= 0) null else count
+        }
     }
 
     /** Stop a control-only service start without interrupting any queued/running transfer. */

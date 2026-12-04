@@ -148,6 +148,10 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
     var audioOutputFormat by remember { mutableStateOf(preferences.getString("audio_format", "mp3") ?: "mp3") }
     var audioBitrate by remember { mutableStateOf(preferences.getString("audio_bitrate", "192K") ?: "192K") }
     var includePlaylist by remember { mutableStateOf(false) }
+    var playlistPreview by remember { mutableStateOf<PlaylistPreview?>(null) }
+    var playlistPreviewUrl by remember { mutableStateOf("") }
+    var selectedPlaylistItems by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var previewingPlaylist by remember { mutableStateOf(false) }
     var includeSubtitles by remember { mutableStateOf(false) }
     var subtitleLanguages by remember { mutableStateOf("en.*") }
     var trimStart by remember { mutableStateOf("") }
@@ -436,6 +440,96 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                             }
                             Switch(checked = includePlaylist, onCheckedChange = { includePlaylist = it })
                         }
+
+                        OutlinedButton(
+                            onClick = {
+                                previewingPlaylist = true
+                                status = "Reading playlist items…"
+                                scope.launch {
+                                    try {
+                                        val preview = withContext(Dispatchers.IO) { PlaylistPreviewer.inspect(url.trim()) }
+                                        playlistPreview = preview
+                                        playlistPreviewUrl = url.trim()
+                                        selectedPlaylistItems = preview.items.map { it.id }.toSet()
+                                        status = "Loaded ${preview.items.size} playlist items."
+                                    } catch (e: Exception) {
+                                        playlistPreview = null
+                                        playlistPreviewUrl = ""
+                                        selectedPlaylistItems = emptySet()
+                                        status = "Could not preview playlist: ${DownloadRules.safeErrorMessage(e.message)}"
+                                    } finally {
+                                        previewingPlaylist = false
+                                    }
+                                }
+                            },
+                            enabled = DownloadRules.isHttpUrl(url) && !previewingPlaylist,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (previewingPlaylist) "Reading playlist…" else "Preview and select playlist items")
+                        }
+                        if (playlistPreview != null && playlistPreviewUrl == url.trim()) {
+                            val preview = playlistPreview!!
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                            ) {
+                                Column(
+                                    Modifier.fillMaxWidth().padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(preview.title, style = MaterialTheme.typography.titleSmall, maxLines = 2)
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text("${selectedPlaylistItems.size} of ${preview.items.size} selected",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.weight(1f))
+                                        TextButton(onClick = { selectedPlaylistItems = preview.items.map { it.id }.toSet() }) {
+                                            Text("Select all")
+                                        }
+                                        TextButton(onClick = { selectedPlaylistItems = emptySet() }) {
+                                            Text("Clear")
+                                        }
+                                    }
+                                    Column(
+                                        Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState()),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        preview.items.forEachIndexed { index, item ->
+                                            Row(
+                                                Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Checkbox(
+                                                    checked = item.id in selectedPlaylistItems,
+                                                    onCheckedChange = { checked ->
+                                                        selectedPlaylistItems = if (checked) selectedPlaylistItems + item.id
+                                                        else selectedPlaylistItems - item.id
+                                                    }
+                                                )
+                                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                    Text("${index + 1}. ${item.title}",
+                                                        style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+                                                    Text(
+                                                        if (item.durationSeconds > 0) formatMediaDuration(item.durationSeconds) else "Duration unavailable",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            }
+                                            if (index < preview.items.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f))
+                                        }
+                                    }
+                                    Text(
+                                        if (preview.items.size == PlaylistPreviewer.MAX_PREVIEW_ITEMS)
+                                            "Preview limited to the first ${PlaylistPreviewer.MAX_PREVIEW_ITEMS} items."
+                                        else "Only selected items will be added to the download queue.",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text("Save subtitles", style = MaterialTheme.typography.titleSmall)
@@ -525,22 +619,41 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                         if (!DownloadRules.isHttpUrl(link)) status = "Enter a valid http or https link."
                         else if (invalidTrim) status = "End time must be greater than start time."
                         else if (includeSubtitles && runCatching { DownloadRules.normalizeSubtitleLanguages(subtitleLanguages) }.isFailure) status = "Enter valid comma-separated subtitle language codes, such as en.* or en,es."
+                        else if (playlistPreviewUrl == link && playlistPreview != null && selectedPlaylistItems.isEmpty()) status = "Select at least one playlist item to download."
                         else {
-                            val i = Intent(context, DownloadService::class.java).apply {
-                                putExtra(DownloadService.EXTRA_URL, link)
-                                putExtra(DownloadService.EXTRA_AUDIO, audio)
-                                putExtra(DownloadService.EXTRA_PLAYLIST, includePlaylist)
-                                putExtra(DownloadService.EXTRA_FORMAT_ID, selectedFormat)
-                                putExtra(DownloadService.EXTRA_FORMAT_HAS_AUDIO, formats.firstOrNull { it.id == selectedFormat }?.hasAudio == true)
-                                putExtra(DownloadService.EXTRA_AUDIO_FORMAT, audioOutputFormat)
-                                putExtra(DownloadService.EXTRA_AUDIO_QUALITY, audioBitrate)
-                                putExtra(DownloadService.EXTRA_TRIM_START, trimStart)
-                                putExtra(DownloadService.EXTRA_TRIM_END, trimEnd)
-                                putExtra(DownloadService.EXTRA_INCLUDE_SUBTITLES, includeSubtitles)
-                                if (includeSubtitles) putExtra(DownloadService.EXTRA_SUBTITLE_LANGUAGES, DownloadRules.normalizeSubtitleLanguages(subtitleLanguages))
+                            val selectedItems = playlistPreview
+                                ?.takeIf { playlistPreviewUrl == link }
+                                ?.items
+                                ?.filter { it.id in selectedPlaylistItems }
+                                .orEmpty()
+                            val targets = if (selectedItems.isNotEmpty()) {
+                                selectedItems.map { it.url to false }
+                            } else {
+                                listOf(link to includePlaylist)
                             }
-                            androidx.core.content.ContextCompat.startForegroundService(context, i)
-                            status = "Download started. Check the notification for progress."
+                            targets.forEach { (targetUrl, isPlaylist) ->
+                                val i = Intent(context, DownloadService::class.java).apply {
+                                    putExtra(DownloadService.EXTRA_URL, targetUrl)
+                                    putExtra(DownloadService.EXTRA_AUDIO, audio)
+                                    putExtra(DownloadService.EXTRA_PLAYLIST, isPlaylist)
+                                    // Each playlist item can expose different formats; let yt-dlp
+                                    // select the best compatible streams for each selected entry.
+                                    putExtra(DownloadService.EXTRA_FORMAT_ID, if (selectedItems.isEmpty()) selectedFormat else "")
+                                    putExtra(DownloadService.EXTRA_FORMAT_HAS_AUDIO, if (selectedItems.isEmpty()) formats.firstOrNull { it.id == selectedFormat }?.hasAudio == true else false)
+                                    putExtra(DownloadService.EXTRA_AUDIO_FORMAT, audioOutputFormat)
+                                    putExtra(DownloadService.EXTRA_AUDIO_QUALITY, audioBitrate)
+                                    putExtra(DownloadService.EXTRA_TRIM_START, trimStart)
+                                    putExtra(DownloadService.EXTRA_TRIM_END, trimEnd)
+                                    putExtra(DownloadService.EXTRA_INCLUDE_SUBTITLES, includeSubtitles)
+                                    if (includeSubtitles) putExtra(DownloadService.EXTRA_SUBTITLE_LANGUAGES, DownloadRules.normalizeSubtitleLanguages(subtitleLanguages))
+                                }
+                                androidx.core.content.ContextCompat.startForegroundService(context, i)
+                            }
+                            status = if (selectedItems.isNotEmpty()) {
+                                "Queued ${selectedItems.size} selected playlist items."
+                            } else {
+                                "Download started. Check the notification for progress."
+                            }
                         }
                     },
                     modifier = Modifier.fillMaxWidth().height(56.dp),

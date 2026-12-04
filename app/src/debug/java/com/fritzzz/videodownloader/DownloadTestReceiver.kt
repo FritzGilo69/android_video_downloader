@@ -11,7 +11,7 @@ class DownloadTestReceiver : BroadcastReceiver() {
         val url = intent.getStringExtra("url") ?: return
         val serviceIntent = Intent(context, DownloadService::class.java).apply {
             putExtra(DownloadService.EXTRA_URL, url)
-            putExtra(DownloadService.EXTRA_AUDIO, false)
+            putExtra(DownloadService.EXTRA_AUDIO, intent.getBooleanExtra("audio", false))
             putExtra(DownloadService.EXTRA_PLAYLIST, false)
             putExtra(DownloadService.EXTRA_FORMAT_HAS_AUDIO, false)
         }

@@ -36,8 +36,8 @@ object PlaylistPreviewer {
         val entries = root.path("entries")
         require(entries.isArray) { "This link did not return a playlist." }
 
-        val items = entries.mapNotNullIndexed { index, entry ->
-            if (entry.isNull || entry.isMissingNode) return@mapNotNullIndexed null
+        val items = entries.mapIndexedNotNull { index, entry ->
+            if (entry.isNull || entry.isMissingNode) return@mapIndexedNotNull null
             val id = entry.path("id").asText("").ifBlank { "item-${index + 1}" }
             val extractor = entry.path("ie_key").asText("").ifBlank {
                 entry.path("extractor_key").asText("")
@@ -49,7 +49,7 @@ object PlaylistPreviewer {
                 DownloadRules.isHttpUrl(rawUrl) -> rawUrl
                 extractor.equals("Youtube", ignoreCase = true) && id.isNotBlank() ->
                     "https://www.youtube.com/watch?v=$id"
-                else -> return@mapNotNullIndexed null
+                else -> return@mapIndexedNotNull null
             }
             val title = entry.path("title").asText("").ifBlank { "Untitled item ${index + 1}" }
             val duration = entry.path("duration").asInt(0).coerceAtLeast(0)

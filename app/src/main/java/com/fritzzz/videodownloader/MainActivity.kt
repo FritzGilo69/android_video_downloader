@@ -644,17 +644,27 @@ private fun VidSaveApp(sharedUrl: String, onUrlChange: (String) -> Unit) {
 private fun DownloadsPage(modifier: Modifier = Modifier, onOpenLibrary: () -> Unit = {}) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var history by remember { mutableStateOf(DownloadHistory.latest(context, 100)) }
+    var transfer by remember { mutableStateOf(DownloadTransferStore.snapshot(context)) }
     var selectedFilter by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            transfer = DownloadTransferStore.snapshot(context)
+            history = DownloadHistory.latest(context, 100)
+            kotlinx.coroutines.delay(650)
+        }
+    }
     val failed = history.filter { it.second.contains("fail", true) || it.second.contains("error", true) }
-    val active = history.filter { it.second.contains("active", true) || it.second.contains("downloading", true) || it.second.contains("progress", true) }
-    val completed = history.filter { it !in failed && it !in active }
-    val visible = when (selectedFilter) { 0 -> active; 1 -> completed; else -> failed }
+    val completed = history.filter { !it.second.contains("fail", true) && !it.second.contains("error", true) &&
+        !it.second.equals("Downloading", true) && !it.second.equals("Completed", true) ||
+        it.second.equals("Completed", true) }
+    val activeCount = if (transfer.active) maxOf(1, transfer.queued) else 0
+    val visible = when (selectedFilter) { 0 -> emptyList(); 1 -> completed; else -> failed }
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())
         .padding(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Downloads", style = MaterialTheme.typography.headlineLarge)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf("Active ${active.size}", "Completed ${completed.size}", "Failed ${failed.size}").forEachIndexed { index, label ->
+            listOf("Active $activeCount", "Completed ${completed.size}", "Failed ${failed.size}").forEachIndexed { index, label ->
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     TextButton(onClick = { selectedFilter = index }) {
                         Text(label, color = if (selectedFilter == index) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
@@ -664,11 +674,51 @@ private fun DownloadsPage(modifier: Modifier = Modifier, onOpenLibrary: () -> Un
                 }
             }
         }
-        if (visible.isEmpty()) {
-            EmptyState(
-                when (selectedFilter) { 0 -> "No active downloads"; 1 -> "No completed downloads"; else -> "No failed downloads" },
-                when (selectedFilter) { 0 -> "Downloads currently running will appear here."; 1 -> "Your successfully saved media will appear here."; else -> "If a download fails, its details will appear here." }
-            )
+        if (selectedFilter == 0) {
+            if (transfer.active) {
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    shape = MaterialTheme.shapes.extraLarge) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Surface(modifier = Modifier.size(48.dp), shape = MaterialTheme.shapes.large,
+                                color = MaterialTheme.colorScheme.surfaceVariant) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(if (transfer.audio) Icons.Default.Download else Icons.Default.VideoLibrary, null,
+                                        tint = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(transfer.url.ifBlank { "Media download" }, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                                Text(if (transfer.audio) "Audio" else "Video", style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text("${transfer.progress}%", style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary)
+                        }
+                        LinearProgressIndicator(progress = transfer.progress / 100f, modifier = Modifier.fillMaxWidth())
+                        Text(when {
+                            transfer.phase == "Downloading" -> buildString {
+                                append("${transfer.progress}%")
+                                if (transfer.speed.isNotBlank()) append(" · ${transfer.speed}")
+                                if (transfer.etaSeconds > 0) append(" · ${transfer.etaSeconds}s left")
+                            }
+                            else -> transfer.phase
+                        }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (transfer.queued > 1) Text("${transfer.queued - 1} queued behind this download",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            OutlinedButton(onClick = {
+                                context.startService(Intent(context, DownloadService::class.java).setAction(DownloadService.ACTION_CANCEL_CURRENT))
+                            }) { Text("Cancel") }
+                        }
+                    }
+                }
+            } else {
+                EmptyState("No active downloads", "When a transfer starts, its live progress, speed and estimated time remaining will appear here.")
+            }
+        } else if (visible.isEmpty()) {
+            EmptyState(if (selectedFilter == 1) "No completed downloads" else "No failed downloads",
+                if (selectedFilter == 1) "Your successfully saved media will appear here." else "If a download fails, its details will appear here.")
         } else {
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 shape = MaterialTheme.shapes.extraLarge) {
@@ -683,15 +733,14 @@ private fun DownloadsPage(modifier: Modifier = Modifier, onOpenLibrary: () -> Un
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedButton(onClick = { history = DownloadHistory.latest(context, 100) }, modifier = Modifier.weight(1f)) {
+            OutlinedButton(onClick = { history = DownloadHistory.latest(context, 100); transfer = DownloadTransferStore.snapshot(context) },
+                modifier = Modifier.weight(1f)) {
                 Icon(Icons.Default.History, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text("Refresh")
             }
             OutlinedButton(onClick = onOpenLibrary, modifier = Modifier.weight(1f)) {
                 Icon(Icons.Default.VideoLibrary, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text("Open Library")
             }
         }
-        Text("Activity is based on recorded download results. Live transfer progress and pause controls are not exposed by the current download engine.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         incoming = readIncoming(intent)
-        setContent { VidSaveTheme { NateApp(incoming) { incoming = it } } }
+        setContent { VidSaveTheme { VidSaveApp(incoming) { incoming = it } } }
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1001)
         } else if (Build.VERSION.SDK_INT <= 28 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
@@ -138,11 +138,11 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                                 modifier = Modifier.size(38.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Text("N", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleLarge)
+                                    Text("V", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleLarge)
                                 }
                             }
                             Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                Text("Nate", style = MaterialTheme.typography.titleMedium)
+                                Text("VidSave", style = MaterialTheme.typography.titleMedium)
                                 Text("VIDEO DOWNLOADER", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
@@ -545,7 +545,7 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
 
 
 @Composable
-private fun NateApp(sharedUrl: String, onUrlChange: (String) -> Unit) {
+private fun VidSaveApp(sharedUrl: String, onUrlChange: (String) -> Unit) {
     var selectedTab by remember { mutableIntStateOf(0) }
     val labels = listOf("Home", "Downloads", "Library", "Settings")
     Scaffold(
@@ -650,7 +650,7 @@ private fun SettingsPage(modifier: Modifier = Modifier) {
         if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary)
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("About Nate Video Downloader", style = MaterialTheme.typography.titleMedium)
+                Text("About VidSave", style = MaterialTheme.typography.titleMedium)
                 Text("Format detection and downloading are powered by yt-dlp. Available formats depend on the source website.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

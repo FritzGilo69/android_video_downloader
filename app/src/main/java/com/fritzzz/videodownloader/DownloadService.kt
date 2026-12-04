@@ -264,6 +264,10 @@ class DownloadService : Service() {
                             notification("Downloading $pct%$etaText", pct, true)
                         )
                     }
+                    wifiNetworkCallback?.let { callback ->
+                        runCatching { connectivityManager.unregisterNetworkCallback(callback) }
+                        wifiNetworkCallback = null
+                    }
                     if (cancelledProcessId == id) error("Download cancelled.")
 
                     // Publish media and explicitly requested subtitle files. Ignore metadata,

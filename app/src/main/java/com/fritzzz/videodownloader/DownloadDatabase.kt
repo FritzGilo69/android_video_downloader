@@ -75,6 +75,9 @@ interface DownloadDao {
     @Query("UPDATE downloads SET status = 'PAUSED', speed = '', etaSeconds = 0, updatedAt = :updatedAt WHERE id = :id AND status = 'QUEUED'")
     suspend fun pauseQueued(id: String, updatedAt: Long): Int
 
+    @Query("UPDATE downloads SET status = 'RUNNING', updatedAt = :updatedAt WHERE id = :id AND status = 'QUEUED'")
+    suspend fun startQueued(id: String, updatedAt: Long): Int
+
     @Query("DELETE FROM downloads WHERE id = :id")
     suspend fun delete(id: String)
 

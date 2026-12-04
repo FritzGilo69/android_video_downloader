@@ -5,7 +5,7 @@ Native Android downloader built with Kotlin, Jetpack Compose, yt-dlp and FFmpeg.
 - Share URLs from Android apps or paste links
 - Optional whole-playlist downloads (single-item downloads remain the default)
 - Choose a persistent destination folder through Android's Storage Access Framework
-- Video quality caps: Best, 4K, 1440p, 1080p, 720p, 480p, 360p
+- Select from the resolutions and stream formats actually offered by each source; available quality depends on the source
 - Audio-only MP3 extraction
 - Live format discovery: available resolution, codec, FPS and estimated size
 - User-selectable source formats, including video-only streams paired with audio

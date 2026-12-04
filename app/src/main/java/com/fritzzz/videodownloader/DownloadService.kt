@@ -168,7 +168,8 @@ class DownloadService : Service() {
             }
             // Serialize jobs in persisted enqueue order, not whichever IO coroutine
             // happens to reach Mutex first after Room finishes its write.
-            while (downloadDao.getQueued().firstOrNull()?.id?.let { it != downloadId } == true) {
+            while (downloadDao.getById(downloadId)?.status == "QUEUED" &&
+                downloadDao.getQueued().firstOrNull()?.id != downloadId) {
                 delay(100)
             }
             // Admit jobs in persisted FIFO order, up to the current user-selected limit.
@@ -187,6 +188,7 @@ class DownloadService : Service() {
                 }
                 if (!hasSlot) delay(100)
             }
+            val reservedSlot = hasSlot
             run {
                 val id = "download-$startId"
                 var temporaryFolder: File? = null
@@ -431,7 +433,9 @@ class DownloadService : Service() {
                     pausedDownloadIds.remove(downloadId)
                     cancelledProcessIds.remove(id)
                     timedOutProcessIds = timedOutProcessIds - id
-                    transferGate.withLock { activeTransfers = (activeTransfers - 1).coerceAtLeast(0) }
+                    if (reservedSlot) transferGate.withLock {
+                        activeTransfers = (activeTransfers - 1).coerceAtLeast(0)
+                    }
                     // Keep yt-dlp partial files after failures/cancellation so Retry can continue.
                     if (completedSuccessfully) runCatching { temporaryFolder?.deleteRecursively() }
                     val stopStartId = synchronized(this@DownloadService) {

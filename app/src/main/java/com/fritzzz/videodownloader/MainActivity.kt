@@ -131,7 +131,7 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
                 TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
                     title = {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                             Surface(
@@ -168,13 +168,37 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                     .padding(horizontal = 18.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
-                    Text("Your media,\none tap away.", style = MaterialTheme.typography.headlineLarge)
-                    Text(
-                        "Paste a link, choose your quality, and save it for offline viewing.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.extraLarge,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 22.dp),
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            shape = MaterialTheme.shapes.large
+                        ) {
+                            Text(
+                                "SAVE IT FOR LATER",
+                                Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
+                        Text(
+                            "Your media.\nYour library.",
+                            style = MaterialTheme.typography.headlineLarge,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        Text(
+                            "Download videos and audio in the quality you choose.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f)
+                        )
+                    }
                 }
 
                 Card(
@@ -574,7 +598,10 @@ private fun VidSaveApp(sharedUrl: String, onUrlChange: (String) -> Unit) {
     val labels = listOf("Home", "Downloads", "Library", "Settings")
     Scaffold(
         bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+            NavigationBar(
+                containerColor = MaterialTheme.colorScheme.surface,
+                tonalElevation = 8.dp
+            ) {
                 val icons = listOf(Icons.Default.Home, Icons.Default.History, Icons.Default.VideoLibrary, Icons.Default.Settings)
                 labels.forEachIndexed { index, label ->
                     NavigationBarItem(
@@ -610,10 +637,16 @@ private fun VidSaveApp(sharedUrl: String, onUrlChange: (String) -> Unit) {
 private fun DownloadsPage(modifier: Modifier = Modifier) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var history by remember { mutableStateOf(DownloadHistory.latest(context)) }
-    Column(modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Downloads", style = MaterialTheme.typography.headlineMedium)
-        Text("Your recent download activity", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedButton(onClick = { history = DownloadHistory.latest(context) }) { Icon(Icons.Default.History, null); Spacer(Modifier.width(8.dp)); Text("Refresh activity") }
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text("Your downloads", style = MaterialTheme.typography.headlineLarge)
+            Text("Track the media you've saved.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        OutlinedButton(onClick = { history = DownloadHistory.latest(context) }, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Default.History, null)
+            Spacer(Modifier.width(8.dp))
+            Text("Refresh activity")
+        }
         if (history.isEmpty()) {
             EmptyState("No downloads yet", "Downloads you start will appear here.")
         } else {
@@ -631,9 +664,9 @@ private fun DownloadsPage(modifier: Modifier = Modifier) {
 
 @Composable
 private fun LibraryPage(modifier: Modifier = Modifier) {
-    Column(modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Library", style = MaterialTheme.typography.headlineMedium)
-        Text("Your saved media", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Text("Your library", style = MaterialTheme.typography.headlineLarge)
+        Text("Everything you've saved, in one place.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         EmptyState("Your library is ready", "Completed files are saved to your selected download folder. Open that folder with your device's file manager to play, organize, or share them.")
     }
 }
@@ -653,9 +686,9 @@ private fun SettingsPage(modifier: Modifier = Modifier) {
             message = "New downloads will use this folder."
         }.onFailure { message = "Could not save folder access: " + (it.message ?: "permission error") }
     }
-    Column(modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("Settings", style = MaterialTheme.typography.headlineMedium)
-        Text("Control where your downloads are stored.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Text("Settings", style = MaterialTheme.typography.headlineLarge)
+        Text("Make VidSave work the way you want.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Download location", style = MaterialTheme.typography.titleMedium)

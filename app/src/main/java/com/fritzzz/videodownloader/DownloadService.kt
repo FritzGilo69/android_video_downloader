@@ -251,10 +251,10 @@ class DownloadService : Service() {
                         } else {
                             val publicFolder = File(
                                 Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-                                "VideoDownloader"
+                                "VideoDownloader/${if (audio) "Audio" else "Video"}"
                             )
                             if (!publicFolder.exists() && !publicFolder.mkdirs()) {
-                                error("Cannot create Downloads/VideoDownloader.")
+                                error("Cannot create Downloads/VideoDownloader/${if (audio) "Audio" else "Video"}.")
                             }
                             val destination = uniqueLegacyDestination(publicFolder, output.name)
                             try {

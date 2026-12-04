@@ -66,6 +66,18 @@ object DownloadRules {
         }
     }
 
+    /** Redacts URL paths and credential-like query values from app error messages. */
+    fun safeErrorMessage(value: String?): String {
+        if (value.isNullOrBlank()) return "Unknown download error"
+        val withoutUrls = Regex("https?://[^\\s]+", RegexOption.IGNORE_CASE).replace(value) { match ->
+            val candidate = match.value.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '}')
+            safeHistoryUrl(candidate)
+        }
+        return Regex("(?i)(access_token|refresh_token|token|authorization|api[_-]?key|signature|sig)=([^&\\s]+)")
+            .replace(withoutUrls, "$1=[redacted]")
+            .take(240)
+    }
+
     /** Exact sizes are shown as measured; yt-dlp's estimated sizes are explicitly marked. */
     fun formatFileSize(exactBytes: Long, approximateBytes: Long): String {
         val exact = exactBytes.takeIf { it > 0 }

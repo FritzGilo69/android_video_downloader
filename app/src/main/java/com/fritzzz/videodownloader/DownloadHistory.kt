@@ -12,15 +12,18 @@ object DownloadHistory {
     fun add(context: Context, url: String, status: String) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val items = runCatching { JSONArray(prefs.getString(KEY, "[]")) }.getOrElse { JSONArray() }
+        val safeUrl = DownloadRules.safeHistoryUrl(url)
         val entry = JSONObject()
-            .put("url", DownloadRules.safeHistoryUrl(url))
+            .put("url", safeUrl)
             .put("status", status)
             .put("time", System.currentTimeMillis())
         val updated = JSONArray()
         var replaced = false
         for (index in 0 until items.length()) {
             val old = items.optJSONObject(index) ?: continue
-            if (!replaced && old.optString("url") == url) {
+            // Replace only the active entry for this origin. Completed/failed downloads
+            // from the same site remain distinct because their URLs are intentionally redacted.
+            if (!replaced && old.optString("url") == safeUrl && old.optString("status") == "Downloading") {
                 updated.put(entry)
                 replaced = true
             } else if (updated.length() < 50) {

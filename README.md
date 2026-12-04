@@ -21,6 +21,7 @@ A stage is not considered complete until its Android build/test gate has passed.
 
 - Share HTTP/HTTPS links from other apps or paste them into Home.
 - Detect source formats using yt-dlp.
+- Automatically initialize FFmpeg and refresh the yt-dlp engine from its nightly channel before inspection or download, with a 12-hour update check interval.
 - Choose available source video/audio formats and optionally extract audio.
 - Optionally save manual and automatic subtitles with configurable language selectors (for example `en.*` or `en,es`).
 - Opt in to playlist downloads.

@@ -117,7 +117,7 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
     val destinationLabel = if (DownloadDestination.get(context, audio) == null) {
         if (audio) "Downloads/VideoDownloader/Audio" else "Downloads/VideoDownloader/Video"
     } else {
-        "Custom \${if (audio) "audio" else "video"} folder"
+        "Custom ${if (audio) "audio" else "video"} folder"
     }
     val destinationPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
@@ -127,7 +127,7 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                     Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                 )
                 DownloadDestination.set(context, uri, audio)
-                status = "Future \${if (audio) "audio" else "video"} downloads will use the selected folder."
+                status = "Future ${if (audio) "audio" else "video"} downloads will use the selected folder."
             }.onFailure {
                 status = "Could not keep access to that folder: " + (it.message ?: "permission error")
             }
@@ -482,7 +482,7 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                                         }
                                     }
                                     DownloadDestination.clear(context, audio)
-                                    status = "\${if (audio) "Audio" else "Video"} destination restored."
+                                    status = "${if (audio) "Audio" else "Video"} destination restored."
                                 }.onFailure { status = "Could not reset folder access: " + it.message }
                             }) { Text("Reset") }
                         }

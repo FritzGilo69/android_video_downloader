@@ -55,14 +55,20 @@ class DownloadService : Service() {
                     val dao = DownloadDatabase.get(this@DownloadService).downloads()
                     // A queued job can be paused without starting yt-dlp.
                     if (dao.pauseQueued(requestedId, System.currentTimeMillis()) > 0) return@launch
-                // If the worker won the QUEUED -> RUNNING race, mark it paused even
-                // during the tiny interval before it publishes its process ID.
-                if (dao.getById(requestedId)?.status == "RUNNING") pausedDownloadIds.add(requestedId)
-                val activeProcess = synchronized(this@DownloadService) {
-                    processIds[requestedId]
-                }
-                    if (activeProcess != null) {
-                        runCatching { YoutubeDL.getInstance().destroyProcessById(activeProcess) }
+                    // If the worker won the QUEUED -> RUNNING race, mark it paused even
+                    // during the tiny interval before it publishes its process ID.
+                    if (dao.getById(requestedId)?.status == "RUNNING") {
+                        pausedDownloadIds.add(requestedId)
+                        val activeProcess = synchronized(this@DownloadService) {
+                            processIds[requestedId]
+                        }
+                        if (activeProcess != null) {
+                            runCatching { YoutubeDL.getInstance().destroyProcessById(activeProcess) }
+                        } else if (synchronized(this@DownloadService) { pendingDownloads == 0 }) {
+                            // A RUNNING row with no worker belongs to a process that died.
+                            dao.setStatus(requestedId, "PAUSED", System.currentTimeMillis())
+                            pausedDownloadIds.remove(requestedId)
+                        }
                     }
                 } finally {
                     stopIfIdle()
@@ -85,12 +91,18 @@ class DownloadService : Service() {
                     if (priorStatus == "QUEUED") cancelledDownloadIds.add(requestedId)
                     return@launch
                 }
-                if (dao.getById(requestedId)?.status == "RUNNING") cancelledDownloadIds.add(requestedId)
-                val activeProcess = synchronized(this@DownloadService) {
-                    processIds[requestedId]?.also { cancelledProcessIds.add(it) }
-                }
-                    if (activeProcess != null) {
-                        runCatching { YoutubeDL.getInstance().destroyProcessById(activeProcess) }
+                    if (dao.getById(requestedId)?.status == "RUNNING") {
+                        cancelledDownloadIds.add(requestedId)
+                        val activeProcess = synchronized(this@DownloadService) {
+                            processIds[requestedId]?.also { cancelledProcessIds.add(it) }
+                        }
+                        if (activeProcess != null) {
+                            runCatching { YoutubeDL.getInstance().destroyProcessById(activeProcess) }
+                        } else if (synchronized(this@DownloadService) { pendingDownloads == 0 }) {
+                            // A RUNNING row with no worker belongs to a process that died.
+                            dao.setStatus(requestedId, "CANCELLED", System.currentTimeMillis())
+                            cancelledDownloadIds.remove(requestedId)
+                        }
                     }
                 } finally {
                     stopIfIdle()

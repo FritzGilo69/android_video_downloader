@@ -73,9 +73,12 @@ object DownloadRules {
             val candidate = match.value.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '}')
             safeHistoryUrl(candidate)
         }
-        return Regex("(?i)(access[_-]?token|refresh[_-]?token|token|authorization|api[_-]?key|client[_-]?secret|password|passwd|session(?:id)?|cookie|signature|sig|auth|key)=([^&\\s]+)")
-            .replace(withoutUrls, "$1=[redacted]")
-            .take(240)
+        val redactedHeaders = Regex("(?i)(authorization\\s*:\\s*(?:bearer|basic)\\s+)[^\\s,;]+")
+            .replace(withoutUrls, "$1[redacted]")
+        val assignmentPattern = Regex("(?i)(access[_-]?token|refresh[_-]?token|token|authorization|api[_-]?key|client[_-]?secret|password|passwd|session(?:id)?|cookie|signature|sig|auth|key)(\\s*[=:]\\s*)([^&\\s,;]+)")
+        return assignmentPattern.replace(redactedHeaders) { match ->
+            match.groupValues[1] + match.groupValues[2] + "[redacted]"
+        }.take(240)
     }
 
     /** Exact sizes are shown as measured; yt-dlp's estimated sizes are explicitly marked. */

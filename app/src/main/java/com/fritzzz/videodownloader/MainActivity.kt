@@ -972,7 +972,6 @@ private fun SettingsPage(modifier: Modifier = Modifier) {
     var defaultQuality by remember { mutableStateOf(prefs.getString("default_quality", "Best") ?: "Best") }
     var audioFormat by remember { mutableStateOf(prefs.getString("audio_format", "mp3") ?: "mp3") }
     var audioBitrate by remember { mutableStateOf(prefs.getString("audio_bitrate", "192K") ?: "192K") }
-    var wifiOnly by remember { mutableStateOf(prefs.getBoolean("wifi_only", false)) }
     var videoDestination by remember { mutableStateOf(if (DownloadDestination.get(context, false) == null) "Downloads/VideoDownloader/Video" else "Custom video folder") }
     var audioDestination by remember { mutableStateOf(if (DownloadDestination.get(context, true) == null) "Downloads/VideoDownloader/Audio" else "Custom audio folder") }
     var message by remember { mutableStateOf("") }
@@ -990,15 +989,6 @@ private fun SettingsPage(modifier: Modifier = Modifier) {
         .padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Text("Settings", style = MaterialTheme.typography.headlineLarge)
         Text("Downloads", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = MaterialTheme.shapes.large) {
-            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Wi-Fi only", style = MaterialTheme.typography.titleMedium)
-                    Text("Block new downloads unless connected over Wi-Fi", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Switch(checked = wifiOnly, onCheckedChange = { wifiOnly = it; prefs.edit().putBoolean("wifi_only", it).apply() })
-            }
-        }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Default quality", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {

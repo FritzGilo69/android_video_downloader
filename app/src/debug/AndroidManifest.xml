@@ -1,0 +1,11 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <receiver
+            android:name=".DownloadTestReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.fritzzz.videodownloader.TEST_DOWNLOAD" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

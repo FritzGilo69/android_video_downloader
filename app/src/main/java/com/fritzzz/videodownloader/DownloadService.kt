@@ -46,6 +46,7 @@ class DownloadService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        synchronized(this) { latestStartId = maxOf(latestStartId, startId) }
         if (intent?.action == ACTION_PAUSE_DOWNLOAD) {
             synchronized(this) { latestStartId = maxOf(latestStartId, startId) }
             val requestedId = intent.getStringExtra(EXTRA_DOWNLOAD_ID) ?: run { stopIfIdle(); return START_NOT_STICKY }

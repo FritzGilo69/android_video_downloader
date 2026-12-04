@@ -51,6 +51,9 @@ interface DownloadDao {
     @Query("SELECT * FROM downloads WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): DownloadEntity?
 
+    @Query("SELECT * FROM downloads WHERE status = 'QUEUED' ORDER BY createdAt ASC")
+    suspend fun getQueued(): List<DownloadEntity>
+
     @Query("SELECT * FROM downloads WHERE status IN ('QUEUED','RUNNING','PAUSED') ORDER BY createdAt ASC")
     suspend fun getPending(): List<DownloadEntity>
 
@@ -63,7 +66,7 @@ interface DownloadDao {
     @Query("UPDATE downloads SET progress = :progress, speed = :speed, etaSeconds = :eta, updatedAt = :updatedAt WHERE id = :id")
     suspend fun setProgress(id: String, progress: Int, speed: String, eta: Long, updatedAt: Long)
 
-    @Query("UPDATE downloads SET status = 'FAILED', speed = '', etaSeconds = 0, errorMessage = 'Interrupted when Android stopped the download process. Retry to continue.', updatedAt = :updatedAt WHERE status IN ('RUNNING','QUEUED')")
+    @Query("UPDATE downloads SET status = 'FAILED', speed = '', etaSeconds = 0, errorMessage = 'Interrupted when Android stopped the download process. Retry to continue.', updatedAt = :updatedAt WHERE status = 'RUNNING'")
     suspend fun markInterrupted(updatedAt: Long): Int
 
     @Query("UPDATE downloads SET status = 'CANCELLED', speed = '', etaSeconds = 0, updatedAt = :updatedAt WHERE id = :id AND status = 'QUEUED'")

@@ -3,24 +3,30 @@ package com.fritzzz.videodownloader
 import android.content.Context
 import android.net.Uri
 
-/** Stores a persistable Storage Access Framework tree grant for download publishing. */
+/** Keeps independent, persistable folder grants for video and audio downloads. */
 object DownloadDestination {
     private const val PREFS = "download_destination"
-    private const val KEY_TREE_URI = "tree_uri"
+    private const val KEY_LEGACY_TREE_URI = "tree_uri"
+    private const val KEY_VIDEO_TREE_URI = "video_tree_uri"
+    private const val KEY_AUDIO_TREE_URI = "audio_tree_uri"
 
-    fun get(context: Context): Uri? {
-        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY_TREE_URI, null) ?: return null
+    fun get(context: Context, audio: Boolean): Uri? {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val key = if (audio) KEY_AUDIO_TREE_URI else KEY_VIDEO_TREE_URI
+        val raw = prefs.getString(key, null)
+            ?: if (!audio) prefs.getString(KEY_LEGACY_TREE_URI, null) else null
+            ?: return null
         return runCatching { Uri.parse(raw) }.getOrNull()
     }
 
-    fun set(context: Context, uri: Uri) {
+    fun set(context: Context, uri: Uri, audio: Boolean) {
+        val key = if (audio) KEY_AUDIO_TREE_URI else KEY_VIDEO_TREE_URI
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(KEY_TREE_URI, uri.toString()).apply()
+            .edit().putString(key, uri.toString()).apply()
     }
 
-    fun clear(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().remove(KEY_TREE_URI).apply()
+    fun clear(context: Context, audio: Boolean) {
+        val key = if (audio) KEY_AUDIO_TREE_URI else KEY_VIDEO_TREE_URI
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(key).apply()
     }
 }

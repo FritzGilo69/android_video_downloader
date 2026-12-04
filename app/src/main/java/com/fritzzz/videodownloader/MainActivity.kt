@@ -616,38 +616,89 @@ private fun VidSaveApp(sharedUrl: String, onUrlChange: (String) -> Unit) {
 @Composable
 private fun DownloadsPage(modifier: Modifier = Modifier) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var history by remember { mutableStateOf(DownloadHistory.latest(context)) }
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text("Your downloads", style = MaterialTheme.typography.headlineLarge)
-            Text("Track the media you've saved.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        OutlinedButton(onClick = { history = DownloadHistory.latest(context) }, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Default.History, null)
-            Spacer(Modifier.width(8.dp))
-            Text("Refresh activity")
+    var history by remember { mutableStateOf(DownloadHistory.latest(context, 50)) }
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        PageHeading("Downloads", "A clear view of what's been saved.")
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("ACTIVITY", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${history.size} recent items", style = MaterialTheme.typography.titleMedium)
+            }
+            OutlinedButton(onClick = { history = DownloadHistory.latest(context, 50) }) {
+                Text("Refresh")
+            }
         }
         if (history.isEmpty()) {
-            EmptyState("No downloads yet", "Downloads you start will appear here.")
+            EmptyState("Nothing here yet", "When you start a download, its status will appear here.")
         } else {
-            history.forEach { (itemUrl, itemStatus) ->
-                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(itemStatus, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                        Text(itemUrl, style = MaterialTheme.typography.bodyMedium, maxLines = 3)
+            Card(
+                Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                shape = MaterialTheme.shapes.large
+            ) {
+                Column {
+                    history.forEachIndexed { index, item ->
+                        HistoryRow(item.first, item.second)
+                        if (index != history.lastIndex) HorizontalDivider(
+                            modifier = Modifier.padding(start = 58.dp, end = 16.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                        )
                     }
                 }
             }
+            Text(
+                "Source addresses are shortened in history to protect private links and access tokens.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
 
 @Composable
 private fun LibraryPage(modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Text("Your library", style = MaterialTheme.typography.headlineLarge)
-        Text("Everything you've saved, in one place.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        EmptyState("Your library is ready", "Completed files are saved to your selected download folder. Open that folder with your device's file manager to play, organize, or share them.")
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        PageHeading("Library", "Your saved media, organized your way.")
+        Card(
+            Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            shape = MaterialTheme.shapes.large
+        ) {
+            Column(
+                Modifier.fillMaxWidth().padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.VideoLibrary, null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(24.dp))
+                    }
+                }
+                Text("Your media stays on your device", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "VidSave stores completed downloads in your chosen folder. Browse, play, move, and share those files with your device's file manager or media player.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("HOW IT WORKS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            LibraryStep("01", "Choose a destination", "Set the folder where new downloads should be saved in Settings.")
+            LibraryStep("02", "Download your media", "Completed files are written to that folder on your device.")
+            LibraryStep("03", "Open and manage files", "Use your file manager to play, rename, move, or share saved media.")
+        }
     }
 }
 
@@ -666,14 +717,27 @@ private fun SettingsPage(modifier: Modifier = Modifier) {
             message = "New downloads will use this folder."
         }.onFailure { message = "Could not save folder access: " + (it.message ?: "permission error") }
     }
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Text("Settings", style = MaterialTheme.typography.headlineLarge)
-        Text("Make VidSave work the way you want.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Download location", style = MaterialTheme.typography.titleMedium)
-                Text(destination, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Button(onClick = { picker.launch(null) }, modifier = Modifier.fillMaxWidth()) { Text("Choose download folder") }
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        PageHeading("Settings", "Control where VidSave stores your downloads.")
+        Card(
+            Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            shape = MaterialTheme.shapes.large
+        ) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(Icons.Default.Download, null, tint = MaterialTheme.colorScheme.primary)
+                    Text("Storage location", style = MaterialTheme.typography.titleMedium)
+                }
+                Text("CURRENT DESTINATION", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(destination, style = MaterialTheme.typography.bodyMedium)
+                Button(onClick = { picker.launch(null) }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Choose download folder")
+                }
                 OutlinedButton(onClick = {
                     DownloadDestination.get(context)?.let { uri ->
                         runCatching { context.contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
@@ -681,15 +745,73 @@ private fun SettingsPage(modifier: Modifier = Modifier) {
                     DownloadDestination.clear(context)
                     destination = "Downloads/VideoDownloader"
                     message = "Default folder restored."
-                }, modifier = Modifier.fillMaxWidth()) { Text("Restore default folder") }
+                }, modifier = Modifier.fillMaxWidth()) { Text("Restore default") }
+                if (message.isNotBlank()) {
+                    Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                }
             }
         }
-        if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary)
-        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Card(
+            Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            shape = MaterialTheme.shapes.large
+        ) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("About VidSave", style = MaterialTheme.typography.titleMedium)
-                Text("Format detection and downloading are powered by yt-dlp. Available formats depend on the source website.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "Format detection and downloading are powered by yt-dlp. Available formats depend on the source website. DRM-protected or unsupported sources may not be available.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
+        }
+    }
+}
+
+@Composable
+private fun PageHeading(title: String, subtitle: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(title, style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
+        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun HistoryRow(url: String, status: String) {
+    val failed = status.contains("fail", ignoreCase = true) || status.contains("error", ignoreCase = true)
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Surface(
+            shape = MaterialTheme.shapes.medium,
+            color = if (failed) MaterialTheme.colorScheme.error.copy(alpha = 0.13f) else MaterialTheme.colorScheme.secondaryContainer,
+            modifier = Modifier.size(36.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    if (failed) Icons.Default.History else Icons.Default.Download,
+                    null,
+                    tint = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(status, style = MaterialTheme.typography.titleSmall, color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+            Text(url, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+        }
+    }
+}
+
+@Composable
+private fun LibraryStep(number: String, title: String, description: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+        Text(number, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

@@ -102,6 +102,7 @@ class DownloadService : Service() {
                     synchronized(this@DownloadService) {
                         processId = id
                         currentUrl = url
+                        DownloadTransferStore.update(this@DownloadService, url, audio, "Preparing download", 0, "", 0, true, pendingDownloads)
                         if (cancelNextQueued) {
                             cancelledProcessId = id
                             cancelNextQueued = false
@@ -175,8 +176,9 @@ class DownloadService : Service() {
                     }
 
                     if (cancelledProcessId == id) error("Download cancelled.")
-                    YoutubeDL.getInstance().execute(request, id, false) { progress, eta, _ ->
+                    YoutubeDL.getInstance().execute(request, id, false) { progress, eta, speed ->
                         val pct = progress.toInt().coerceIn(0, 100)
+                        DownloadTransferStore.update(this@DownloadService, url, audio, "Downloading", pct, speed.orEmpty(), eta, true, pendingDownloads)
                         val etaText = if (eta > 0) " · ${eta}s left" else ""
                         getSystemService(NotificationManager::class.java).notify(
                             NOTIFICATION_ID,
@@ -274,6 +276,7 @@ class DownloadService : Service() {
                     if (cancelledProcessId == id) error("Download cancelled.")
                     // A history-storage failure must not turn a published download into failure.
                     runCatching { DownloadHistory.add(this@DownloadService, url, "Completed") }
+                    DownloadTransferStore.update(this@DownloadService, url, audio, "Completed", 100, "", 0, false, (pendingDownloads - 1).coerceAtLeast(0))
                     getSystemService(NotificationManager::class.java).notify(
                         NOTIFICATION_ID,
                         notification(if (DownloadDestination.get(this@DownloadService, audio) != null) "Saved to selected folder." else "Saved in Downloads/VideoDownloader/${if (audio) "Audio" else "Video"}.", 100, false)
@@ -292,6 +295,7 @@ class DownloadService : Service() {
                         else -> "Download failed: ${DownloadRules.safeErrorMessage(e.message)}"
                     }
                     runCatching { DownloadHistory.add(this@DownloadService, url, result) }
+                    DownloadTransferStore.update(this@DownloadService, url, audio, if (wasCancelled) "Cancelled" else "Failed", 0, "", 0, false, (pendingDownloads - 1).coerceAtLeast(0))
                     getSystemService(NotificationManager::class.java).notify(
                         NOTIFICATION_ID,
                         notification(message, 0, false)

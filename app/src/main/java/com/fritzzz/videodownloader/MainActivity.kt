@@ -770,7 +770,7 @@ private fun DownloadsPage(modifier: Modifier = Modifier, onOpenLibrary: () -> Un
                                 style = MaterialTheme.typography.labelLarge,
                                 color = if (item.status == "FAILED") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
                         }
-                        if (item.status == "RUNNING" || item.status == "QUEUED" || item.status == "PAUSED") {
+                        if (item.status == "RUNNING" || item.status == "QUEUED") {
                             LinearProgressIndicator(progress = item.progress / 100f, modifier = Modifier.fillMaxWidth())
                             val details = when {
                                 item.status == "QUEUED" -> "Queued · position ${active.take(index + 1).count { it.status == "QUEUED" }}"
@@ -801,6 +801,7 @@ private fun DownloadsPage(modifier: Modifier = Modifier, onOpenLibrary: () -> Un
                                 }) { Text("Cancel") }
                             }
                         } else if (item.status == "PAUSED") {
+                            LinearProgressIndicator(progress = item.progress / 100f, modifier = Modifier.fillMaxWidth())
                             Text("Paused · " + item.progress + "% saved; resume continues from the partial file",
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {

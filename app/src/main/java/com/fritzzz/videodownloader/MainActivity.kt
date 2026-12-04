@@ -669,7 +669,8 @@ private data class LibraryMedia(
     val uri: android.net.Uri,
     val name: String,
     val mimeType: String,
-    val size: Long
+    val size: Long,
+    val fromSaf: Boolean = false
 ) { val isAudio: Boolean get() = mimeType.startsWith("audio/") }
 
 @Composable
@@ -679,33 +680,87 @@ private fun LibraryPage(modifier: Modifier = Modifier) {
     var filter by remember { mutableIntStateOf(0) }
     var message by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
-    fun refresh() {
-        val items = mutableListOf<LibraryMedia>()
-        val collection = MediaStore.Files.getContentUri("external")
-        val projection = arrayOf(MediaStore.Files.FileColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME,
-            MediaStore.MediaColumns.MIME_TYPE, MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.RELATIVE_PATH)
-        val selection = "(" + MediaStore.MediaColumns.MIME_TYPE + " LIKE ? OR " +
-            MediaStore.MediaColumns.MIME_TYPE + " LIKE ?) AND " + MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ?"
-        runCatching {
-            context.contentResolver.query(collection, projection, selection,
-                arrayOf("video/%", "audio/%", "%VideoDownloader%"),
-                MediaStore.MediaColumns.DATE_MODIFIED + " DESC")?.use { cursor ->
-                val idCol = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns._ID)
-                val nameCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
-                val mimeCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.MIME_TYPE)
-                val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
-                while (cursor.moveToNext()) {
-                    items += LibraryMedia(ContentUris.withAppendedId(collection, cursor.getLong(idCol)),
-                        cursor.getString(nameCol) ?: "Untitled media",
-                        cursor.getString(mimeCol) ?: "application/octet-stream", cursor.getLong(sizeCol))
+    suspend fun refresh() {
+        loading = true
+        val result = withContext(Dispatchers.IO) {
+            val items = linkedMapOf<String, LibraryMedia>()
+            val collection = MediaStore.Files.getContentUri("external")
+            val projection = arrayOf(
+                MediaStore.Files.FileColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME,
+                MediaStore.MediaColumns.MIME_TYPE, MediaStore.MediaColumns.SIZE
+            )
+            val selection = "(" + MediaStore.MediaColumns.MIME_TYPE + " LIKE ? OR " +
+                MediaStore.MediaColumns.MIME_TYPE + " LIKE ?) AND " +
+                MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ?"
+            runCatching {
+                context.contentResolver.query(
+                    collection, projection, selection,
+                    arrayOf("video/%", "audio/%", "%Download/VideoDownloader/%"),
+                    MediaStore.MediaColumns.DATE_MODIFIED + " DESC"
+                )?.use { cursor ->
+                    val idCol = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns._ID)
+                    val nameCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
+                    val mimeCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.MIME_TYPE)
+                    val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
+                    while (cursor.moveToNext()) {
+                        val uri = ContentUris.withAppendedId(collection, cursor.getLong(idCol))
+                        items[uri.toString()] = LibraryMedia(
+                            uri, cursor.getString(nameCol) ?: "Untitled media",
+                            cursor.getString(mimeCol) ?: "application/octet-stream",
+                            cursor.getLong(sizeCol)
+                        )
+                    }
                 }
-            }
-        }.onFailure { message = "Could not read media: " + (it.message ?: "storage access error") }
-        media = items
+            }.onFailure { throw IllegalStateException("MediaStore: " + (it.message ?: "storage query failed"), it) }
+
+            // SAF destinations are independent of MediaStore and must be enumerated through
+            // DocumentsContract. Query only direct children: these are the files VidSave writes.
+            listOf(DownloadDestination.get(context, false), DownloadDestination.get(context, true))
+                .filterNotNull().distinctBy { it.toString() }.forEach { tree ->
+                    runCatching {
+                        val rootId = android.provider.DocumentsContract.getTreeDocumentId(tree)
+                        val children = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, rootId)
+                        val columns = arrayOf(
+                            android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                            android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                            android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE,
+                            android.provider.DocumentsContract.Document.COLUMN_SIZE
+                        )
+                        context.contentResolver.query(children, columns, null, null,
+                            android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME + " ASC")?.use { cursor ->
+                            val idCol = cursor.getColumnIndexOrThrow(android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                            val nameCol = cursor.getColumnIndexOrThrow(android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                            val mimeCol = cursor.getColumnIndexOrThrow(android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE)
+                            val sizeCol = cursor.getColumnIndex(android.provider.DocumentsContract.Document.COLUMN_SIZE)
+                            while (cursor.moveToNext()) {
+                                val mime = cursor.getString(mimeCol) ?: continue
+                                if (!mime.startsWith("audio/") && !mime.startsWith("video/")) continue
+                                val docId = cursor.getString(idCol) ?: continue
+                                val uri = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, docId)
+                                items[uri.toString()] = LibraryMedia(
+                                    uri, cursor.getString(nameCol) ?: "Untitled media", mime,
+                                    if (sizeCol >= 0 && !cursor.isNull(sizeCol)) cursor.getLong(sizeCol) else 0L,
+                                    fromSaf = true
+                                )
+                            }
+                        }
+                    }.onFailure { /* A revoked or unavailable folder must not hide other destinations. */ }
+                }
+            items.values.toList()
+        }
+        media = result
+        loading = false
     }
 
-    LaunchedEffect(Unit) { refresh() }
+    LaunchedEffect(Unit) {
+        runCatching { refresh() }.onFailure {
+            message = "Could not load Library: " + (it.message ?: "storage access error")
+            loading = false
+        }
+    }
     val visible = media.filter {
         (filter == 0 || (filter == 1 && !it.isAudio) || (filter == 2 && it.isAudio)) &&
             it.name.contains(query, ignoreCase = true)
@@ -716,10 +771,17 @@ private fun LibraryPage(modifier: Modifier = Modifier) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("${media.size} files", style = MaterialTheme.typography.titleMedium)
-                Text("Downloads/VideoDownloader", style = MaterialTheme.typography.bodySmall,
+                Text("Default and custom download folders", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            OutlinedButton(onClick = { refresh() }) { Text("Refresh") }
+            OutlinedButton(enabled = !loading, onClick = {
+                scope.launch {
+                    runCatching { refresh() }.onFailure {
+                        message = "Could not refresh Library: " + (it.message ?: "storage access error")
+                        loading = false
+                    }
+                }
+            }) { Text(if (loading) "Loading…" else "Refresh") }
         }
         OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
             singleLine = true, placeholder = { Text("Search downloaded files") })
@@ -730,8 +792,8 @@ private fun LibraryPage(modifier: Modifier = Modifier) {
             }
         }
         if (visible.isEmpty()) {
-            EmptyState(if (media.isEmpty()) "No downloaded media yet" else "No matching files",
-                if (media.isEmpty()) "Completed downloads in the default VidSave folders appear here. Custom SAF folders remain browsable in their selected location."
+            EmptyState(if (loading) "Loading your Library…" else if (media.isEmpty()) "No downloaded media yet" else "No matching files",
+                if (media.isEmpty()) "Completed video and audio downloads from both default and selected custom folders appear here."
                 else "Try another search or media filter.")
         } else {
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -761,10 +823,17 @@ private fun LibraryPage(modifier: Modifier = Modifier) {
                             }) { Icon(Icons.Default.Share, contentDescription = "Share") }
                             IconButton(onClick = {
                                 runCatching {
-                                    if (context.contentResolver.delete(item.uri, null, null) > 0) {
-                                        message = "File deleted."; refresh()
+                                    val deleted = if (item.fromSaf)
+                                        android.provider.DocumentsContract.deleteDocument(context.contentResolver, item.uri)
+                                    else context.contentResolver.delete(item.uri, null, null) > 0
+                                    if (deleted) {
+                                        message = "File deleted."
+                                        scope.launch { runCatching { refresh() }.onFailure {
+                                            message = "Deleted, but Library refresh failed: " + (it.message ?: "unknown error")
+                                            loading = false
+                                        } }
                                     } else message = "Android did not delete this file."
-                                }.onFailure { message = "Delete not permitted. Use your file manager to remove this file." }
+                                }.onFailure { message = "Delete not permitted. Check folder access or use your file manager." }
                             }) { Icon(Icons.Default.Delete, contentDescription = "Delete") }
                         }
                         if (index != visible.lastIndex) HorizontalDivider(

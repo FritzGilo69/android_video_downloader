@@ -33,6 +33,8 @@ class DownloadService : Service() {
     @Volatile private var processId: String? = null
     @Volatile private var cancelledProcessId: String? = null
     @Volatile private var currentUrl: String? = null
+    @Volatile private var currentDownloadId: String? = null
+    private val cancelledDownloadIds = java.util.Collections.synchronizedSet(mutableSetOf<String>())
     @Volatile private var timedOutProcessId: String? = null
     private var pendingDownloads: Int = 0
     private var latestStartId: Int = 0
@@ -41,6 +43,27 @@ class DownloadService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_CANCEL_DOWNLOAD) {
+            val requestedId = intent.getStringExtra(EXTRA_DOWNLOAD_ID) ?: return START_NOT_STICKY
+            scope.launch {
+                val dao = DownloadDatabase.get(this@DownloadService).downloads()
+                val queued = dao.cancelQueued(requestedId, System.currentTimeMillis())
+                if (queued > 0) {
+                    cancelledDownloadIds.add(requestedId)
+                    return@launch
+                }
+                val activeProcess = synchronized(this@DownloadService) {
+                    if (currentDownloadId == requestedId) {
+                        cancelledProcessId = processId
+                        processId
+                    } else null
+                }
+                if (activeProcess != null) {
+                    runCatching { YoutubeDL.getInstance().destroyProcessById(activeProcess) }
+                }
+            }
+            return START_NOT_STICKY
+        }
         if (intent?.action == ACTION_CANCEL_CURRENT) {
             val activeId = synchronized(this) {
                 val active = processId
@@ -108,12 +131,17 @@ class DownloadService : Service() {
         scope.launch {
             downloadDao.upsert(downloadRecord)
             queueMutex.withLock {
-                downloadDao.setStatus(downloadId, "RUNNING", System.currentTimeMillis())
                 val id = "download-$startId"
                 var temporaryFolder: File? = null
                 try {
+                    if (downloadDao.getById(downloadId)?.status == "CANCELLED" || cancelledDownloadIds.contains(downloadId)) {
+                        cancelledDownloadIds.add(downloadId)
+                        error("Download cancelled.")
+                    }
+                    downloadDao.setStatus(downloadId, "RUNNING", System.currentTimeMillis())
                     synchronized(this@DownloadService) {
                         processId = id
+                        currentDownloadId = downloadId
                         currentUrl = url
                         DownloadTransferStore.update(this@DownloadService, url, audio, "Preparing download", 0, "", 0, true, pendingDownloads)
                         if (cancelNextQueued) {
@@ -299,7 +327,7 @@ class DownloadService : Service() {
                     )
                 } catch (e: Exception) {
                     val exceededServiceLimit = timedOutProcessId == id
-                    val wasCancelled = cancelledProcessId == id && !exceededServiceLimit
+                    val wasCancelled = (cancelledProcessId == id || cancelledDownloadIds.contains(downloadId)) && !exceededServiceLimit
                     val result = when {
                         exceededServiceLimit -> "Failed: Android 15 foreground-service time limit reached"
                         wasCancelled -> "Cancelled"
@@ -320,6 +348,8 @@ class DownloadService : Service() {
                 } finally {
                     processId = null
                     currentUrl = null
+                    currentDownloadId = null
+                    cancelledDownloadIds.remove(downloadId)
                     cancelledProcessId = null
                     timedOutProcessId = null
                     runCatching { temporaryFolder?.deleteRecursively() }
@@ -412,6 +442,8 @@ class DownloadService : Service() {
 
     companion object {
         const val ACTION_CANCEL_CURRENT = "com.fritzzz.videodownloader.CANCEL_CURRENT"
+        const val ACTION_CANCEL_DOWNLOAD = "com.fritzzz.videodownloader.CANCEL_DOWNLOAD"
+        const val EXTRA_DOWNLOAD_ID = "download_id"
         const val EXTRA_URL = "url"
         const val EXTRA_AUDIO = "audio"
         const val EXTRA_PLAYLIST = "playlist"

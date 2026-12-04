@@ -177,7 +177,8 @@ class DownloadService : Service() {
                         getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: filesDir,
                         "VideoDownloader"
                     )
-                    val folder = File(jobRoot, startId.toString())
+                    val safeJobFolder = downloadId.replace(Regex("[^A-Za-z0-9_-]"), "_").take(80)
+                    val folder = File(jobRoot, safeJobFolder)
                     temporaryFolder = folder
                     if (!folder.exists() && !folder.mkdirs()) error("Cannot create the temporary download folder.")
 
@@ -185,6 +186,7 @@ class DownloadService : Service() {
                     request.addOption("-o", File(folder, "%(title).180B.%(ext)s").absolutePath)
                     if (includePlaylist) request.addOption("--yes-playlist") else request.addOption("--no-playlist")
                     request.addOption("--newline")
+                    request.addOption("--continue")
                     request.addOption("--no-mtime")
                     if (includeSubtitles) {
                         request.addOption("--write-subs")

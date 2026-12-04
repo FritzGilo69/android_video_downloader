@@ -30,14 +30,15 @@ import java.util.UUID
 
 class DownloadService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val queueMutex = Mutex()
-    @Volatile private var processId: String? = null
-    @Volatile private var cancelledProcessId: String? = null
+    // This mutex protects only slot accounting; it is never held during a transfer.
+    private val transferGate = Mutex()
+    private var activeTransfers = 0
+    private val processIds = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val activeUrls = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val cancelledProcessIds = java.util.Collections.synchronizedSet(mutableSetOf<String>())
     private val pausedDownloadIds = java.util.Collections.synchronizedSet(mutableSetOf<String>())
-    @Volatile private var currentUrl: String? = null
-    @Volatile private var currentDownloadId: String? = null
     private val cancelledDownloadIds = java.util.Collections.synchronizedSet(mutableSetOf<String>())
-    @Volatile private var timedOutProcessId: String? = null
+    @Volatile private var timedOutProcessIds = emptySet<String>()
     private var pendingDownloads: Int = 0
     private var latestStartId: Int = 0
     private var cancelNextQueued: Boolean = false
@@ -55,7 +56,7 @@ class DownloadService : Service() {
                 // during the tiny interval before it publishes its process ID.
                 if (dao.getById(requestedId)?.status == "RUNNING") pausedDownloadIds.add(requestedId)
                 val activeProcess = synchronized(this@DownloadService) {
-                    if (currentDownloadId == requestedId) processId else null
+                    processIds[requestedId]
                 }
                 if (activeProcess != null) {
                     runCatching { YoutubeDL.getInstance().destroyProcessById(activeProcess) }
@@ -78,10 +79,7 @@ class DownloadService : Service() {
                 }
                 if (dao.getById(requestedId)?.status == "RUNNING") cancelledDownloadIds.add(requestedId)
                 val activeProcess = synchronized(this@DownloadService) {
-                    if (currentDownloadId == requestedId) {
-                        cancelledProcessId = processId
-                        processId
-                    } else null
+                    processIds[requestedId]?.also { cancelledProcessIds.add(it) }
                 }
                 if (activeProcess != null) {
                     runCatching { YoutubeDL.getInstance().destroyProcessById(activeProcess) }
@@ -91,10 +89,10 @@ class DownloadService : Service() {
         }
         if (intent?.action == ACTION_CANCEL_CURRENT) {
             val activeId = synchronized(this) {
-                val active = processId
-                if (active != null) {
-                    cancelledProcessId = active
-                    active
+                val activeEntry = processIds.entries.firstOrNull()
+                if (activeEntry != null) {
+                    cancelledProcessIds.add(activeEntry.value)
+                    activeEntry.value
                 } else {
                     // Preserve cancellation taps during the handoff between queued jobs.
                     if (pendingDownloads > 0) cancelNextQueued = true
@@ -173,7 +171,23 @@ class DownloadService : Service() {
             while (downloadDao.getQueued().firstOrNull()?.id?.let { it != downloadId } == true) {
                 delay(100)
             }
-            queueMutex.withLock {
+            // Admit jobs in persisted FIFO order, up to the current user-selected limit.
+            // The gate is held only while reserving/releasing a slot, never while yt-dlp runs.
+            var hasSlot = false
+            while (!hasSlot) {
+                val state = downloadDao.getById(downloadId)?.status
+                if (state != "QUEUED") break
+                val firstQueuedId = downloadDao.getQueued().firstOrNull()?.id
+                if (firstQueuedId == downloadId) {
+                    hasSlot = transferGate.withLock {
+                        val limit = getSharedPreferences("vidsave_preferences", MODE_PRIVATE)
+                            .getInt("max_concurrent_downloads", 2).coerceIn(1, 3)
+                        if (activeTransfers < limit) { activeTransfers++; true } else false
+                    }
+                }
+                if (!hasSlot) delay(100)
+            }
+            run {
                 val id = "download-$startId"
                 var temporaryFolder: File? = null
                 var completedSuccessfully = false
@@ -185,7 +199,7 @@ class DownloadService : Service() {
                         DownloadTransferStore.update(this@DownloadService, url, audio, "Paused",
                             downloadDao.getById(downloadId)?.progress ?: 0, "", 0, false,
                             (pendingDownloads - 1).coerceAtLeast(0))
-                        return@withLock
+                        return@run
                     }
                     if (cancelledDownloadIds.contains(downloadId)) {
                         cancelledDownloadIds.add(downloadId)
@@ -193,15 +207,14 @@ class DownloadService : Service() {
                     }
                     if (downloadDao.startQueued(downloadId, System.currentTimeMillis()) == 0) {
                         // Another command paused/cancelled this queue entry before it started.
-                        return@withLock
+                        return@run
                     }
                     synchronized(this@DownloadService) {
-                        processId = id
-                        currentDownloadId = downloadId
-                        currentUrl = url
+                        processIds[downloadId] = id
+                        activeUrls[downloadId] = url
                         DownloadTransferStore.update(this@DownloadService, url, audio, "Preparing download", 0, "", 0, true, pendingDownloads)
                         if (cancelNextQueued) {
-                            cancelledProcessId = id
+                            cancelledProcessIds.add(id)
                             cancelNextQueued = false
                         }
                     }
@@ -209,7 +222,7 @@ class DownloadService : Service() {
                     if (pausedDownloadIds.contains(downloadId)) error("Download paused.")
                     getSystemService(NotificationManager::class.java).notify(
                         downloadNotificationId(downloadId),
-                        notification(if (cancelledProcessId == id) "Cancelling queued download…" else "Starting download…", 0, true, downloadId)
+                        notification(if (cancelledProcessIds.contains(id)) "Cancelling queued download…" else "Starting download…", 0, true, downloadId)
                     )
                     // History persistence must never bypass queue accounting/final cleanup.
                     runCatching { DownloadHistory.add(this@DownloadService, url, "Downloading") }
@@ -276,7 +289,7 @@ class DownloadService : Service() {
                         request.addOption("--merge-output-format", "mp4")
                     }
 
-                    if (cancelledProcessId == id) error("Download cancelled.")
+                    if (cancelledProcessIds.contains(id)) error("Download cancelled.")
                     if (pausedDownloadIds.contains(downloadId)) error("Download paused.")
                     YoutubeDL.getInstance().execute(request, id, false) { progress, eta, speed ->
                         val pct = progress.toInt().coerceIn(0, 100)
@@ -288,7 +301,7 @@ class DownloadService : Service() {
                             notification("Downloading $pct%$etaText", pct, true, downloadId)
                         )
                     }
-                    if (cancelledProcessId == id) error("Download cancelled.")
+                    if (cancelledProcessIds.contains(id)) error("Download cancelled.")
                     if (pausedDownloadIds.contains(downloadId)) error("Download paused.")
 
                     // Publish media and explicitly requested subtitle files. Ignore metadata,
@@ -299,7 +312,7 @@ class DownloadService : Service() {
                     if (outputs.isEmpty()) error("The media engine finished without producing an output file.")
 
                     outputs.forEach { output ->
-                        if (cancelledProcessId == id) error("Download cancelled.")
+                        if (cancelledProcessIds.contains(id)) error("Download cancelled.")
                         val selectedTree = DownloadDestination.get(this@DownloadService, audio)
                         if (selectedTree != null) {
                             val extension = output.extension.lowercase()
@@ -316,7 +329,7 @@ class DownloadService : Service() {
                                 destination.use { stream ->
                                     output.inputStream().use { input -> input.copyTo(stream) }
                                 }
-                                if (cancelledProcessId == id) error("Download cancelled.")
+                                if (cancelledProcessIds.contains(id)) error("Download cancelled.")
                             } catch (e: Exception) {
                                 runCatching { DocumentsContract.deleteDocument(contentResolver, document) }
                                 throw e
@@ -342,7 +355,7 @@ class DownloadService : Service() {
                                 destination.use { stream ->
                                     output.inputStream().use { input -> input.copyTo(stream) }
                                 }
-                                if (cancelledProcessId == id) error("Download cancelled.")
+                                if (cancelledProcessIds.contains(id)) error("Download cancelled.")
                                 val published = ContentValues().apply {
                                     put(MediaStore.MediaColumns.IS_PENDING, 0)
                                 }
@@ -365,7 +378,7 @@ class DownloadService : Service() {
                             val destination = uniqueLegacyDestination(publicFolder, output.name)
                             try {
                                 output.copyTo(destination, overwrite = false)
-                                if (cancelledProcessId == id) {
+                                if (cancelledProcessIds.contains(id)) {
                                     destination.delete()
                                     error("Download cancelled.")
                                 }
@@ -377,7 +390,7 @@ class DownloadService : Service() {
                         }
                     }
 
-                    if (cancelledProcessId == id) error("Download cancelled.")
+                    if (cancelledProcessIds.contains(id)) error("Download cancelled.")
                     // A history-storage failure must not turn a published download into failure.
                     downloadDao.setProgress(downloadId, 100, "", 0, System.currentTimeMillis())
                     downloadDao.setStatus(downloadId, "COMPLETED", System.currentTimeMillis())
@@ -389,9 +402,9 @@ class DownloadService : Service() {
                         notification(if (DownloadDestination.get(this@DownloadService, audio) != null) "Saved to selected folder." else "Saved in Downloads/VideoDownloader/${if (audio) "Audio" else "Video"}.", 100, false, downloadId)
                     )
                 } catch (e: Exception) {
-                    val exceededServiceLimit = timedOutProcessId == id
+                    val exceededServiceLimit = timedOutProcessIds.contains(id)
                     val wasPaused = pausedDownloadIds.contains(downloadId) && !exceededServiceLimit
-                    val wasCancelled = (cancelledProcessId == id || cancelledDownloadIds.contains(downloadId)) && !exceededServiceLimit && !wasPaused
+                    val wasCancelled = (cancelledProcessIds.contains(id) || cancelledDownloadIds.contains(downloadId)) && !exceededServiceLimit && !wasPaused
                     val result = when {
                         wasPaused -> "Paused"
                         exceededServiceLimit -> "Failed: Android 15 foreground-service time limit reached"
@@ -412,13 +425,13 @@ class DownloadService : Service() {
                         notification(message, 0, false, downloadId)
                     )
                 } finally {
-                    processId = null
-                    currentUrl = null
-                    currentDownloadId = null
+                    processIds.remove(downloadId)
+                    activeUrls.remove(downloadId)
                     cancelledDownloadIds.remove(downloadId)
                     pausedDownloadIds.remove(downloadId)
-                    cancelledProcessId = null
-                    timedOutProcessId = null
+                    cancelledProcessIds.remove(id)
+                    timedOutProcessIds = timedOutProcessIds - id
+                    transferGate.withLock { activeTransfers = (activeTransfers - 1).coerceAtLeast(0) }
                     // Keep yt-dlp partial files after failures/cancellation so Retry can continue.
                     if (completedSuccessfully) runCatching { temporaryFolder?.deleteRecursively() }
                     val stopStartId = synchronized(this@DownloadService) {
@@ -439,20 +452,13 @@ class DownloadService : Service() {
         // Android 15 limits dataSync foreground services to six hours per rolling day.
         // Stop synchronously within the system grace period; never leave a timed-out
         // foreground service running while waiting for coroutine cleanup.
-        val activeUrl = synchronized(this) { currentUrl }
-        if (!activeUrl.isNullOrBlank()) {
-            runCatching {
-                DownloadHistory.add(
-                    this,
-                    activeUrl,
-                    "Failed: Android 15 foreground-service time limit reached"
-                )
-            }
-        }
-        val activeId = processId
-        if (activeId != null) {
-            timedOutProcessId = activeId
-            cancelledProcessId = activeId
+        val activeEntries = processIds.toMap()
+        activeEntries.forEach { (downloadId, activeId) ->
+            activeUrls[downloadId]?.let { url -> runCatching {
+                DownloadHistory.add(this, url, "Failed: Android 15 foreground-service time limit reached")
+            } }
+            timedOutProcessIds = timedOutProcessIds + activeId
+            cancelledProcessIds.add(activeId)
             runCatching { YoutubeDL.getInstance().destroyProcessById(activeId) }
         }
         scope.cancel()
@@ -461,7 +467,7 @@ class DownloadService : Service() {
     }
 
     override fun onDestroy() {
-        processId?.let { runCatching { YoutubeDL.getInstance().destroyProcessById(it) } }
+        processIds.values.toList().forEach { id -> runCatching { YoutubeDL.getInstance().destroyProcessById(id) } }
         scope.cancel()
         super.onDestroy()
     }

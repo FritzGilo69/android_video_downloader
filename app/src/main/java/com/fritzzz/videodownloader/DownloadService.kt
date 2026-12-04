@@ -50,11 +50,11 @@ class DownloadService : Service() {
                 val dao = DownloadDatabase.get(this@DownloadService).downloads()
                 // A queued job can be paused without starting yt-dlp.
                 if (dao.pauseQueued(requestedId, System.currentTimeMillis()) > 0) return@launch
+                // If the worker won the QUEUED -> RUNNING race, mark it paused even
+                // during the tiny interval before it publishes its process ID.
+                if (dao.getById(requestedId)?.status == "RUNNING") pausedDownloadIds.add(requestedId)
                 val activeProcess = synchronized(this@DownloadService) {
-                    if (currentDownloadId == requestedId) {
-                        pausedDownloadIds.add(requestedId)
-                        processId
-                    } else null
+                    if (currentDownloadId == requestedId) processId else null
                 }
                 if (activeProcess != null) {
                     runCatching { YoutubeDL.getInstance().destroyProcessById(activeProcess) }
@@ -180,7 +180,10 @@ class DownloadService : Service() {
                         cancelledDownloadIds.add(downloadId)
                         error("Download cancelled.")
                     }
-                    downloadDao.setStatus(downloadId, "RUNNING", System.currentTimeMillis())
+                    if (downloadDao.startQueued(downloadId, System.currentTimeMillis()) == 0) {
+                        // Another command paused/cancelled this queue entry before it started.
+                        return@withLock
+                    }
                     synchronized(this@DownloadService) {
                         processId = id
                         currentDownloadId = downloadId
@@ -191,6 +194,7 @@ class DownloadService : Service() {
                             cancelNextQueued = false
                         }
                     }
+                    if (pausedDownloadIds.contains(downloadId)) error("Download paused.")
                     getSystemService(NotificationManager::class.java).notify(
                         downloadNotificationId(downloadId),
                         notification(if (cancelledProcessId == id) "Cancelling queued download…" else "Starting download…", 0, true, downloadId)

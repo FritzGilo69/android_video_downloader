@@ -21,6 +21,12 @@ class DownloadRulesTest {
         assertNull(DownloadRules.extractHttpUrl("No link in this message"))
     }
 
+    @Test fun historySanitizerNeverPersistsQueryTokensOrPaths() {
+        assertEquals("https://example.com", DownloadRules.safeHistoryUrl("https://user:pass@example.com/private/path?access_token=secret#fragment"))
+        assertEquals("http://example.com:8080", DownloadRules.safeHistoryUrl("http://example.com:8080/watch?token=secret"))
+        assertEquals("Saved link", DownloadRules.safeHistoryUrl("not a url"))
+    }
+
     @Test fun emptyTrimMeansFullDownload() {
         assertNull(DownloadRules.parseTrimRange("", ""))
         assertNull(DownloadRules.parseTrimRange("  ", ""))

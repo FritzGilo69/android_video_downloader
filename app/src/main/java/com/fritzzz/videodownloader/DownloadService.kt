@@ -25,6 +25,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
+import java.util.UUID
 
 class DownloadService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -84,6 +85,16 @@ class DownloadService : Service() {
                 .getOrElse { "en.*" }
         } else ""
 
+        val downloadId = UUID.randomUUID().toString()
+        val downloadDao = DownloadDatabase.get(this).downloads()
+        val createdAt = System.currentTimeMillis()
+        val downloadRecord = DownloadEntity(
+            id = downloadId, url = url, displayUrl = DownloadRules.safeHistoryUrl(url), audio = audio,
+            status = "QUEUED", formatId = formatId, formatHasAudio = selectedFormatHasAudio,
+            audioFormat = audioFormat, audioQuality = audioQuality, includePlaylist = includePlaylist,
+            trimStart = trimStart, trimEnd = trimEnd, includeSubtitles = includeSubtitles,
+            subtitleLanguages = subtitleLanguages, createdAt = createdAt, updatedAt = createdAt
+        )
         val shouldEnterForeground = synchronized(this) {
             val wasIdle = pendingDownloads == 0
             pendingDownloads++
@@ -95,7 +106,9 @@ class DownloadService : Service() {
             startForeground(NOTIFICATION_ID, notification("Added to download queue", 0, true))
         }
         scope.launch {
+            downloadDao.upsert(downloadRecord)
             queueMutex.withLock {
+                downloadDao.setStatus(downloadId, "RUNNING", System.currentTimeMillis())
                 val id = "download-$startId"
                 var temporaryFolder: File? = null
                 try {
@@ -179,6 +192,7 @@ class DownloadService : Service() {
                     YoutubeDL.getInstance().execute(request, id, false) { progress, eta, speed ->
                         val pct = progress.toInt().coerceIn(0, 100)
                         DownloadTransferStore.update(this@DownloadService, url, audio, "Downloading", pct, speed.orEmpty(), eta, true, pendingDownloads)
+                        scope.launch(Dispatchers.IO) { downloadDao.setProgress(downloadId, pct, speed.orEmpty(), eta, System.currentTimeMillis()) }
                         val etaText = if (eta > 0) " · ${eta}s left" else ""
                         getSystemService(NotificationManager::class.java).notify(
                             NOTIFICATION_ID,
@@ -275,6 +289,8 @@ class DownloadService : Service() {
 
                     if (cancelledProcessId == id) error("Download cancelled.")
                     // A history-storage failure must not turn a published download into failure.
+                    downloadDao.setProgress(downloadId, 100, "", 0, System.currentTimeMillis())
+                    downloadDao.setStatus(downloadId, "COMPLETED", System.currentTimeMillis())
                     runCatching { DownloadHistory.add(this@DownloadService, url, "Completed") }
                     DownloadTransferStore.update(this@DownloadService, url, audio, "Completed", 100, "", 0, false, (pendingDownloads - 1).coerceAtLeast(0))
                     getSystemService(NotificationManager::class.java).notify(
@@ -294,6 +310,7 @@ class DownloadService : Service() {
                         wasCancelled -> "Download cancelled."
                         else -> "Download failed: ${DownloadRules.safeErrorMessage(e.message)}"
                     }
+                    downloadDao.setStatus(downloadId, if (wasCancelled) "CANCELLED" else "FAILED", System.currentTimeMillis(), if (wasCancelled) "" else DownloadRules.safeErrorMessage(e.message))
                     runCatching { DownloadHistory.add(this@DownloadService, url, result) }
                     DownloadTransferStore.update(this@DownloadService, url, audio, if (wasCancelled) "Cancelled" else "Failed", 0, "", 0, false, (pendingDownloads - 1).coerceAtLeast(0))
                     getSystemService(NotificationManager::class.java).notify(

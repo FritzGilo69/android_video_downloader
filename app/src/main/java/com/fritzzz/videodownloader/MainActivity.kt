@@ -86,6 +86,8 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
     var audioOutputFormat by remember { mutableStateOf("mp3") }
     var audioBitrate by remember { mutableStateOf("192K") }
     var includePlaylist by remember { mutableStateOf(false) }
+    var includeSubtitles by remember { mutableStateOf(false) }
+    var subtitleLanguages by remember { mutableStateOf("en.*") }
     var trimStart by remember { mutableStateOf("") }
     var trimEnd by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("Paste a link or share one from another app.") }
@@ -354,6 +356,23 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                             }
                             Switch(checked = includePlaylist, onCheckedChange = { includePlaylist = it })
                         }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("Save subtitles", style = MaterialTheme.typography.titleSmall)
+                                Text("Include available captions with the download", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(checked = includeSubtitles, onCheckedChange = { includeSubtitles = it })
+                        }
+                        if (includeSubtitles) {
+                            OutlinedTextField(
+                                value = subtitleLanguages,
+                                onValueChange = { subtitleLanguages = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("Subtitle languages") },
+                                supportingText = { Text("Comma-separated yt-dlp language codes, e.g. en.*,es") },
+                                singleLine = true
+                            )
+                        }
                         if (formats.isNotEmpty()) {
                             val selected = formats.firstOrNull { it.id == selectedFormat }
                             OutlinedButton(onClick = { formatTab = if (audio) 1 else 0; showFormatPicker = true }, modifier = Modifier.fillMaxWidth()) {
@@ -424,6 +443,7 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                         val invalidTrim = (trimStart.isNotBlank() || trimEnd.isNotBlank()) && (start == null || end == null || start < 0 || end <= start)
                         if (!DownloadRules.isHttpUrl(link)) status = "Enter a valid http or https link."
                         else if (invalidTrim) status = "End time must be greater than start time."
+                        else if (includeSubtitles && runCatching { DownloadRules.normalizeSubtitleLanguages(subtitleLanguages) }.isFailure) status = "Enter valid comma-separated subtitle language codes, such as en.* or en,es."
                         else {
                             val i = Intent(context, DownloadService::class.java).apply {
                                 putExtra(DownloadService.EXTRA_URL, link)
@@ -435,6 +455,8 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                                 putExtra(DownloadService.EXTRA_AUDIO_QUALITY, audioBitrate)
                                 putExtra(DownloadService.EXTRA_TRIM_START, trimStart)
                                 putExtra(DownloadService.EXTRA_TRIM_END, trimEnd)
+                                putExtra(DownloadService.EXTRA_INCLUDE_SUBTITLES, includeSubtitles)
+                                if (includeSubtitles) putExtra(DownloadService.EXTRA_SUBTITLE_LANGUAGES, DownloadRules.normalizeSubtitleLanguages(subtitleLanguages))
                             }
                             androidx.core.content.ContextCompat.startForegroundService(context, i)
                             status = "Download started. Check the notification for progress."

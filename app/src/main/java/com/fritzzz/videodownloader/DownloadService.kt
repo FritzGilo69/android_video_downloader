@@ -160,12 +160,24 @@ class DownloadService : Service() {
                 // as a queued-cancellation signal.
                 downloadDao.setStatus(downloadId, "QUEUED", System.currentTimeMillis())
                 downloadDao.setProgress(downloadId, 0, "", 0, System.currentTimeMillis())
+            } else if (existingRecord.status == "PAUSED") {
+                // Resume keeps the last measured progress and lets yt-dlp continue its .part file.
+                downloadDao.setStatus(downloadId, "QUEUED", System.currentTimeMillis())
             }
             queueMutex.withLock {
                 val id = "download-$startId"
                 var temporaryFolder: File? = null
                 var completedSuccessfully = false
                 try {
+                    // A queued item may be paused while waiting for the active transfer.
+                    // Do not let its already-launched coroutine silently start it later.
+                    val queuedState = downloadDao.getById(downloadId)?.status
+                    if (queuedState == "PAUSED") {
+                        DownloadTransferStore.update(this@DownloadService, url, audio, "Paused",
+                            downloadDao.getById(downloadId)?.progress ?: 0, "", 0, false,
+                            (pendingDownloads - 1).coerceAtLeast(0))
+                        return@withLock
+                    }
                     if (cancelledDownloadIds.contains(downloadId)) {
                         cancelledDownloadIds.add(downloadId)
                         error("Download cancelled.")

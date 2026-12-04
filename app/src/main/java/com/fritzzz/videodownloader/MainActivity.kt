@@ -100,68 +100,229 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
         }
     }
 
-    MaterialTheme(colorScheme = darkColorScheme(primary = androidx.compose.ui.graphics.Color(0xFF63D6C5), secondary = androidx.compose.ui.graphics.Color(0xFF8BB8FF), background = androidx.compose.ui.graphics.Color(0xFF0D1117), surface = androidx.compose.ui.graphics.Color(0xFF151B23), surfaceVariant = androidx.compose.ui.graphics.Color(0xFF202936))) {
-        Scaffold(topBar = { TopAppBar(title = { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(34.dp)) { Box(contentAlignment = Alignment.Center) { Text("N", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleLarge) } }; Column { Text("Nate", style = MaterialTheme.typography.titleMedium); Text("VIDEO DOWNLOADER", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } } }) }) { padding ->
-            Column(
-                Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Text("Download anything you can access.", style = MaterialTheme.typography.headlineMedium)
-                Text("Share a link to this app or paste it below. Detect the formats actually offered by the source before downloading.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(
-                    value = url, onValueChange = { url = it; onUrlChange(it); formats = emptyList(); selectedFormat = ""; title = "" },
-                    modifier = Modifier.fillMaxWidth(), label = { Text("Video or audio URL") },
-                    placeholder = { Text("https://…") }, leadingIcon = { Icon(Icons.Default.Link, null) }, minLines = 2
-                )
-                OutlinedButton(onClick = {
-                    clipboard.getText()?.text?.let { val value = DownloadRules.extractHttpUrl(it) ?: it.trim(); url = value; onUrlChange(value); formats = emptyList(); selectedFormat = "" }
-                }, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.ContentPaste, null); Spacer(Modifier.width(8.dp)); Text("Paste link")
-                }
-                Button(
-                    enabled = DownloadRules.isHttpUrl(url) && !detecting,
-                    onClick = {
-                        detecting = true; status = "Inspecting source formats…"
-                        scope.launch {
-                            try {
-                                val info = withContext(Dispatchers.IO) { YoutubeDL.getInstance().getInfo(url.trim()) }
-                                title = info.title.orEmpty()
-                                formats = info.formats.orEmpty().mapNotNull { f ->
-                                    val id = f.formatId ?: return@mapNotNull null
-                                    val video = !f.vcodec.isNullOrBlank() && f.vcodec != "none"
-                                    val sound = !f.acodec.isNullOrBlank() && f.acodec != "none"
-                                    if (!video && !sound) return@mapNotNull null
-                                    val size = (if (f.fileSize > 0) f.fileSize else f.fileSizeApproximate).takeIf { it > 0 }?.let { bytes ->
-                                        String.format(java.util.Locale.US, "%.1f MB", bytes / 1048576.0)
-                                    } ?: "size unknown"
-                                    val kind = when { video && sound -> "Video + audio"; video -> "Video only"; else -> "Audio only" }
-                                    val resolution = if (f.height > 0) "${f.height}p" else f.formatNote ?: "audio"
-                                    val fps = if (f.fps > 0) " · ${f.fps} fps" else ""
-                                    val codecs = listOfNotNull(f.ext, f.vcodec?.takeUnless { it == "none" }, f.acodec?.takeUnless { it == "none" }).distinct().joinToString(" / ")
-                                    FormatChoice(id, "$resolution · $kind · $codecs$fps · $size", f.height, video, sound)
-                                }.distinctBy { it.id }.sortedWith(compareByDescending<FormatChoice> { it.height }.thenByDescending { it.hasAudio })
-                                if (formats.isEmpty()) status = "The source returned no selectable formats."
-                                else {
-                                    selectedFormat = formats.firstOrNull { it.hasVideo && it.hasAudio }?.id ?: formats.first().id
-                                    status = "Found ${formats.size} formats."
-                                    showFormatPicker = true
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            primary = androidx.compose.ui.graphics.Color(0xFF9B8CFF),
+            secondary = androidx.compose.ui.graphics.Color(0xFF69DCCB),
+            background = androidx.compose.ui.graphics.Color(0xFF0B0D12),
+            surface = androidx.compose.ui.graphics.Color(0xFF151923),
+            surfaceVariant = androidx.compose.ui.graphics.Color(0xFF202635)
+        )
+    ) {
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            topBar = {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                    title = {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                            Surface(
+                                shape = MaterialTheme.shapes.large,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(38.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text("N", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleLarge)
                                 }
-                            } catch (e: Exception) {
-                                status = "Could not inspect this link: ${e.message ?: "unsupported source"}"
-                            } finally { detecting = false }
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                Text("Nate", style = MaterialTheme.typography.titleMedium)
+                                Text("VIDEO DOWNLOADER", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text(if (detecting) "Checking formats…" else "Detect available formats") }
+                    actions = {
+                        Surface(
+                            shape = MaterialTheme.shapes.extraLarge,
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier.padding(end = 16.dp)
+                        ) {
+                            Text("READY", modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                        }
+                    }
+                )
+            }
+        ) { padding ->
+            Column(
+                Modifier.fillMaxSize()
+                    .padding(padding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
+                    Text("Your media,\none tap away.", style = MaterialTheme.typography.headlineLarge)
+                    Text(
+                        "Paste a link, choose your quality, and save it for offline viewing.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
 
-                if (title.isNotBlank()) Text(title, style = MaterialTheme.typography.titleMedium)
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    shape = MaterialTheme.shapes.extraLarge
                 ) {
-                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Download location", style = MaterialTheme.typography.titleMedium)
-                        Text(destinationLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(
+                        Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Default.Link, null, tint = MaterialTheme.colorScheme.primary)
+                            Text("SOURCE LINK", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        OutlinedTextField(
+                            value = url,
+                            onValueChange = { url = it; onUrlChange(it); formats = emptyList(); selectedFormat = ""; title = "" },
+                            modifier = Modifier.fillMaxWidth(),
+                            placeholder = { Text("Paste a video or audio URL") },
+                            minLines = 2,
+                            shape = MaterialTheme.shapes.large
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedButton(
+                                onClick = {
+                                    clipboard.getText()?.text?.let {
+                                        val value = DownloadRules.extractHttpUrl(it) ?: it.trim()
+                                        url = value; onUrlChange(value); formats = emptyList(); selectedFormat = ""; title = ""
+                                    }
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Default.ContentPaste, null)
+                                Spacer(Modifier.width(7.dp))
+                                Text("Paste link")
+                            }
+                            Button(
+                                enabled = DownloadRules.isHttpUrl(url) && !detecting,
+                                onClick = {
+                                    detecting = true
+                                    status = "Inspecting source formats…"
+                                    scope.launch {
+                                        try {
+                                            val info = withContext(Dispatchers.IO) { YoutubeDL.getInstance().getInfo(url.trim()) }
+                                            title = info.title.orEmpty()
+                                            formats = info.formats.orEmpty().mapNotNull { f ->
+                                                val id = f.formatId ?: return@mapNotNull null
+                                                val video = !f.vcodec.isNullOrBlank() && f.vcodec != "none"
+                                                val sound = !f.acodec.isNullOrBlank() && f.acodec != "none"
+                                                if (!video && !sound) return@mapNotNull null
+                                                val size = (if (f.fileSize > 0) f.fileSize else f.fileSizeApproximate).takeIf { it > 0 }?.let { bytes ->
+                                                    String.format(java.util.Locale.US, "%.1f MB", bytes / 1048576.0)
+                                                } ?: "size unknown"
+                                                val kind = when { video && sound -> "Video + audio"; video -> "Video only"; else -> "Audio only" }
+                                                val resolution = if (f.height > 0) "\${f.height}p" else f.formatNote ?: "audio"
+                                                val fps = if (f.fps > 0) " · \${f.fps} fps" else ""
+                                                val codecs = listOfNotNull(f.ext, f.vcodec?.takeUnless { it == "none" }, f.acodec?.takeUnless { it == "none" }).distinct().joinToString(" / ")
+                                                FormatChoice(id, "$resolution · $kind · $codecs$fps · $size", f.height, video, sound)
+                                            }.distinctBy { it.id }.sortedWith(compareByDescending<FormatChoice> { it.height }.thenByDescending { it.hasAudio })
+                                            if (formats.isEmpty()) status = "The source returned no selectable formats."
+                                            else {
+                                                selectedFormat = formats.firstOrNull { it.hasVideo && it.hasAudio }?.id ?: formats.first().id
+                                                status = "Found \${formats.size} formats."
+                                                showFormatPicker = true
+                                            }
+                                        } catch (e: Exception) {
+                                            status = "Could not inspect this link: \${e.message ?: "unsupported source"}"
+                                        } finally { detecting = false }
+                                    }
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(if (detecting) "Checking…" else "Detect formats")
+                            }
+                        }
+                    }
+                }
+
+                if (title.isNotBlank()) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("SOURCE DETECTED", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                            Text(title, style = MaterialTheme.typography.titleSmall)
+                        }
+                    }
+                }
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    shape = MaterialTheme.shapes.extraLarge
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                        Text("DOWNLOAD SETTINGS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Save as", style = MaterialTheme.typography.titleMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            FilterChip(
+                                selected = !audio,
+                                onClick = {
+                                    audio = false
+                                    selectedFormat = formats.firstOrNull { it.hasVideo && it.hasAudio }?.id
+                                        ?: formats.firstOrNull { it.hasVideo }?.id.orEmpty()
+                                },
+                                label = { Text("Video") }
+                            )
+                            FilterChip(
+                                selected = audio,
+                                onClick = {
+                                    audio = true
+                                    selectedFormat = formats.firstOrNull { !it.hasVideo && it.hasAudio }?.id
+                                        ?: formats.firstOrNull { it.hasAudio }?.id.orEmpty()
+                                },
+                                label = { Text("Audio · MP3") }
+                            )
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("Include playlist", style = MaterialTheme.typography.titleSmall)
+                                Text("Download every item in a playlist", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(checked = includePlaylist, onCheckedChange = { includePlaylist = it })
+                        }
+                        if (formats.isNotEmpty()) {
+                            val selected = formats.firstOrNull { it.id == selectedFormat }
+                            OutlinedButton(onClick = { showFormatPicker = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text(if (selected == null) "Choose source quality" else "Quality · \${selected.label}")
+                            }
+                        } else {
+                            Text(
+                                "Detect formats to choose the source's available resolutions, codecs and sizes.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    shape = MaterialTheme.shapes.extraLarge
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("TRIM CLIP  ·  OPTIONAL", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Keep only the part you need", style = MaterialTheme.typography.titleSmall)
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedTextField(value = trimStart, onValueChange = { trimStart = it.filter(Char::isDigit) }, modifier = Modifier.weight(1f), label = { Text("Start · sec") }, singleLine = true)
+                            OutlinedTextField(value = trimEnd, onValueChange = { trimEnd = it.filter(Char::isDigit) }, modifier = Modifier.weight(1f), label = { Text("End · sec") }, singleLine = true)
+                        }
+                        Text("Leave both fields empty to save the full media.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    shape = MaterialTheme.shapes.extraLarge
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("SAVE LOCATION", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(destinationLabel, style = MaterialTheme.typography.bodyMedium)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = { destinationPicker.launch(null) }, modifier = Modifier.weight(1f)) {
                                 Text("Choose folder")
@@ -180,49 +341,11 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                                     destinationLabel = "Downloads/VideoDownloader"
                                     status = "Default download folder restored."
                                 }.onFailure { status = "Could not reset folder access: " + it.message }
-                            }) { Text("Default") }
+                            }) { Text("Reset") }
                         }
                     }
                 }
 
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Include playlist", style = MaterialTheme.typography.titleMedium)
-                        Text("Download all entries when the link points to a playlist.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Switch(checked = includePlaylist, onCheckedChange = { includePlaylist = it })
-                }
-
-                Text("Download type", style = MaterialTheme.typography.titleMedium)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    FilterChip(selected = !audio, onClick = {
-                        audio = false
-                        selectedFormat = formats.firstOrNull { it.hasVideo && it.hasAudio }?.id
-                            ?: formats.firstOrNull { it.hasVideo }?.id.orEmpty()
-                    }, label = { Text("Video") })
-                    Spacer(Modifier.width(8.dp))
-                    FilterChip(selected = audio, onClick = {
-                        audio = true
-                        selectedFormat = formats.firstOrNull { !it.hasVideo && it.hasAudio }?.id
-                            ?: formats.firstOrNull { it.hasAudio }?.id.orEmpty()
-                    }, label = { Text("Audio · MP3") })
-                }
-                if (formats.isNotEmpty()) {
-                    val selected = formats.firstOrNull { it.id == selectedFormat }
-                    OutlinedButton(onClick = { showFormatPicker = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (selected == null) "Choose source format" else "Format: ${selected.label}")
-                    }
-                    Text("Format list is read directly from the source. Some sources provide separate video and audio streams.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    Text("Detect formats to see every resolution, codec, frame rate and estimated size provided by this source.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-
-                Text("Trim (optional)", style = MaterialTheme.typography.titleMedium)
-                Text("Enter start and end times in whole seconds. Leave both empty for the full media.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(value = trimStart, onValueChange = { trimStart = it.filter(Char::isDigit) }, modifier = Modifier.weight(1f), label = { Text("Start (sec)") }, singleLine = true)
-                    OutlinedTextField(value = trimEnd, onValueChange = { trimEnd = it.filter(Char::isDigit) }, modifier = Modifier.weight(1f), label = { Text("End (sec)") }, singleLine = true)
-                }
                 Button(
                     onClick = {
                         val link = url.trim()
@@ -237,10 +360,7 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                                 putExtra(DownloadService.EXTRA_AUDIO, audio)
                                 putExtra(DownloadService.EXTRA_PLAYLIST, includePlaylist)
                                 putExtra(DownloadService.EXTRA_FORMAT_ID, selectedFormat)
-                                putExtra(
-                                    DownloadService.EXTRA_FORMAT_HAS_AUDIO,
-                                    formats.firstOrNull { it.id == selectedFormat }?.hasAudio == true
-                                )
+                                putExtra(DownloadService.EXTRA_FORMAT_HAS_AUDIO, formats.firstOrNull { it.id == selectedFormat }?.hasAudio == true)
                                 putExtra(DownloadService.EXTRA_TRIM_START, trimStart)
                                 putExtra(DownloadService.EXTRA_TRIM_END, trimEnd)
                             }
@@ -248,36 +368,63 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                             status = "Download started. Check the notification for progress."
                         }
                     },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = DownloadRules.isHttpUrl(url)
-                ) { Icon(Icons.Default.Download, null); Spacer(Modifier.width(8.dp)); Text("Start download") }
-
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                    Text(status, Modifier.padding(16.dp))
+                    modifier = Modifier.fillMaxWidth().height(56.dp),
+                    enabled = DownloadRules.isHttpUrl(url),
+                    shape = MaterialTheme.shapes.large
+                ) {
+                    Icon(Icons.Default.Download, null)
+                    Spacer(Modifier.width(9.dp))
+                    Text("Start download", style = MaterialTheme.typography.titleMedium)
                 }
-                HorizontalDivider()
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    shape = MaterialTheme.shapes.large
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surface, modifier = Modifier.size(34.dp)) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.Download, null, tint = MaterialTheme.colorScheme.secondary)
+                            }
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("ACTIVITY", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(status, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Recent downloads", style = MaterialTheme.typography.titleMedium)
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Recent downloads", style = MaterialTheme.typography.titleMedium)
+                        Text("Your latest activity", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     TextButton(onClick = { history = DownloadHistory.latest(context) }) { Text("Refresh") }
                 }
                 if (history.isEmpty()) {
-                    Text("Your download history will appear here.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                        Text("Your download history will appear here.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 } else {
                     history.forEach { (historyUrl, historyStatus) ->
-                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                            Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                                Text(historyStatus, style = MaterialTheme.typography.labelLarge)
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                            Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(historyStatus, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
                                 Text(historyUrl, style = MaterialTheme.typography.bodySmall, maxLines = 2)
                             }
                         }
                     }
                 }
-                HorizontalDivider()
-                Text("DRM-protected, private or unsupported sources may not be available. Download only content you have permission to save.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "Download only content you have permission to save. DRM-protected or unsupported sources may not be available.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }

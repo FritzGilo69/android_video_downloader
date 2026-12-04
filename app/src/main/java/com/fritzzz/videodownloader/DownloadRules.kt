@@ -85,8 +85,19 @@ object DownloadRules {
     fun formatFileSize(exactBytes: Long, approximateBytes: Long): String {
         val exact = exactBytes.takeIf { it > 0 }
         val bytes = exact ?: approximateBytes.takeIf { it > 0 } ?: return "size unknown"
-        val amount = if (bytes >= 1024L * 1024L) bytes / 1048576.0 else bytes / 1024.0
-        val unit = if (bytes >= 1024L * 1024L) "MB" else "KB"
+        val divisor = when {
+            bytes >= 1024L * 1024L * 1024L * 1024L -> 1099511627776.0
+            bytes >= 1024L * 1024L * 1024L -> 1073741824.0
+            bytes >= 1024L * 1024L -> 1048576.0
+            else -> 1024.0
+        }
+        val unit = when {
+            bytes >= 1024L * 1024L * 1024L * 1024L -> "TB"
+            bytes >= 1024L * 1024L * 1024L -> "GB"
+            bytes >= 1024L * 1024L -> "MB"
+            else -> "KB"
+        }
+        val amount = bytes / divisor
         val formatted = String.format(java.util.Locale.US, "%.1f %s", amount, unit)
         return if (exact == null) "~$formatted (estimated)" else formatted
     }

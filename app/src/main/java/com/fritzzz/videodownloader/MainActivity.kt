@@ -51,7 +51,6 @@ private fun formatMediaDuration(seconds: Int): String {
 
 class MainActivity : ComponentActivity() {
     private var incoming by mutableStateOf("")
-    private var recoveryStarted = false
     private val storagePermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) recoverQueuedDownloads()
     }
@@ -71,8 +70,10 @@ class MainActivity : ComponentActivity() {
 
     private fun recoverQueuedDownloads() {
         if (recoveryStarted) return
-        recoveryStarted = true
+        if (!beginRecovery()) return
         lifecycleScope.launch {
+            var completed = false
+            try {
             val queued = withContext(Dispatchers.IO) {
                 val dao = DownloadDatabase.get(this@MainActivity).downloads()
                 // A RUNNING row cannot survive process death as an active transfer.
@@ -100,6 +101,10 @@ class MainActivity : ComponentActivity() {
                     else startService(serviceIntent)
                 }
             }
+            completed = true
+            } finally {
+                if (!completed) recoveryStarted = false
+            }
         }
     }
 
@@ -114,6 +119,14 @@ class MainActivity : ComponentActivity() {
         else -> ""
     }
 
+    companion object {
+        @Volatile private var recoveryStarted = false
+        @Synchronized private fun beginRecovery(): Boolean {
+            if (recoveryStarted) return false
+            recoveryStarted = true
+            return true
+        }
+    }
 }
 
 private data class FormatChoice(

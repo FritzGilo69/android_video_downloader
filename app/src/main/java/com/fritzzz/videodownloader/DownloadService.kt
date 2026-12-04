@@ -137,7 +137,7 @@ class DownloadService : Service() {
                 val id = "download-$startId"
                 var temporaryFolder: File? = null
                 var wifiNetworkCallback: ConnectivityManager.NetworkCallback? = null
-                var wifiPolicyStopped = false
+                val wifiPolicyStopped = java.util.concurrent.atomic.AtomicBoolean(false)
                 val connectivityManager = getSystemService(ConnectivityManager::class.java)
                 try {
                     if (downloadDao.getById(downloadId)?.status == "CANCELLED" || cancelledDownloadIds.contains(downloadId)) {
@@ -236,7 +236,7 @@ class DownloadService : Service() {
                         val callback = object : ConnectivityManager.NetworkCallback() {
                             override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
                                 if (!capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
-                                    wifiPolicyStopped = true
+                                    wifiPolicyStopped.set(true)
                                     cancelledProcessId = id
                                     runCatching { YoutubeDL.getInstance().destroyProcessById(id) }
                                 }
@@ -245,7 +245,7 @@ class DownloadService : Service() {
                                 val active = connectivityManager.activeNetwork
                                 val activeCapabilities = active?.let(connectivityManager::getNetworkCapabilities)
                                 if (activeCapabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) != true) {
-                                    wifiPolicyStopped = true
+                                    wifiPolicyStopped.set(true)
                                     cancelledProcessId = id
                                     runCatching { YoutubeDL.getInstance().destroyProcessById(id) }
                                 }
@@ -364,8 +364,8 @@ class DownloadService : Service() {
                     )
                 } catch (e: Exception) {
                     val exceededServiceLimit = timedOutProcessId == id
-                    val wasCancelled = (cancelledProcessId == id || cancelledDownloadIds.contains(downloadId)) && !exceededServiceLimit && !wifiPolicyStopped
-                    val wifiStopped = wifiPolicyStopped && !exceededServiceLimit
+                    val wasCancelled = (cancelledProcessId == id || cancelledDownloadIds.contains(downloadId)) && !exceededServiceLimit && !wifiPolicyStopped.get()
+                    val wifiStopped = wifiPolicyStopped.get() && !exceededServiceLimit
                     val result = when {
                         exceededServiceLimit -> "Failed: Android 15 foreground-service time limit reached"
                         wifiStopped -> "Failed: Wi-Fi connection lost while Wi-Fi-only was enabled"

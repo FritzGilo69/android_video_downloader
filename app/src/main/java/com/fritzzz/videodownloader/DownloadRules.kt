@@ -73,7 +73,7 @@ object DownloadRules {
             val candidate = match.value.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '}')
             safeHistoryUrl(candidate)
         }
-        return Regex("(?i)(access_token|refresh_token|token|authorization|api[_-]?key|signature|sig)=([^&\\s]+)")
+        return Regex("(?i)(access[_-]?token|refresh[_-]?token|token|authorization|api[_-]?key|client[_-]?secret|password|passwd|session(?:id)?|cookie|signature|sig|auth|key)=([^&\\s]+)")
             .replace(withoutUrls, "$1=[redacted]")
             .take(240)
     }

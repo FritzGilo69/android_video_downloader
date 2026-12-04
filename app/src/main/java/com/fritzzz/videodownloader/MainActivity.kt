@@ -836,18 +836,36 @@ private fun LibraryPage(modifier: Modifier = Modifier) {
                 else "Try another search or media filter.")
         } else {
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                shape = MaterialTheme.shapes.large) {
+                shape = MaterialTheme.shapes.extraLarge) {
                 Column {
                     visible.forEachIndexed { index, item ->
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(if (item.isAudio) Icons.Default.Download else Icons.Default.VideoLibrary,
-                                contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Surface(
+                                modifier = Modifier.size(44.dp),
+                                shape = MaterialTheme.shapes.medium,
+                                color = if (item.isAudio) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.14f)
+                                    else MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        if (item.isAudio) Icons.Default.Download else Icons.Default.VideoLibrary,
+                                        contentDescription = null,
+                                        tint = if (item.isAudio) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                }
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(item.name, style = MaterialTheme.typography.titleSmall, maxLines = 2)
-                                Text("${if (item.isAudio) "Audio" else "Video"} · " +
-                                    android.text.format.Formatter.formatFileSize(context, item.size),
-                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(if (item.isAudio) "AUDIO" else "VIDEO",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (item.isAudio) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary)
+                                    Text("·", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(android.text.format.Formatter.formatFileSize(context, item.size),
+                                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
                             IconButton(onClick = {
                                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(item.uri, item.mimeType)

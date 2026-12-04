@@ -27,6 +27,14 @@ class DownloadRulesTest {
         assertEquals("Saved link", DownloadRules.safeHistoryUrl("not a url"))
     }
 
+    @Test fun errorMessagesRedactUrlsAndCredentialValues() {
+        val safe = DownloadRules.safeErrorMessage("Failed at https://example.com/private?access_token=secret&x=1 token=another-secret")
+        assertTrue(safe.contains("https://example.com"))
+        assertFalse(safe.contains("/private"))
+        assertFalse(safe.contains("secret"))
+        assertTrue(safe.contains("token=[redacted]"))
+    }
+
     @Test fun fileSizeLabelsDistinguishExactEstimatedAndUnknownValues() {
         assertEquals("2.0 MB", DownloadRules.formatFileSize(2L * 1024L * 1024L, 0))
         assertEquals("~512.0 KB (estimated)", DownloadRules.formatFileSize(0, 512L * 1024L))

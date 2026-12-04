@@ -283,7 +283,15 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                                             else {
                                                 recommendedFormat = formats.firstOrNull { it.hasVideo && it.hasAudio }?.id
                                                     ?: formats.filter { it.hasVideo }.maxByOrNull { it.height }?.id.orEmpty()
-                                                selectedFormat = recommendedFormat.ifBlank { formats.first().id }
+                                                val preferredHeight = when (preferences.getString("default_quality", "Best")) {
+                                                    "1080p" -> 1080
+                                                    "720p" -> 720
+                                                    "480p" -> 480
+                                                    else -> 0
+                                                }
+                                                val preferred = if (preferredHeight > 0) formats.filter { it.hasVideo }
+                                                    .minByOrNull { kotlin.math.abs(it.height - preferredHeight) }?.id else null
+                                                selectedFormat = preferred ?: recommendedFormat.ifBlank { formats.first().id }
                                                 status = "Found ${formats.size} formats."
                                                 showFormatPicker = true
                                             }
@@ -927,7 +935,6 @@ private fun SettingsPage(modifier: Modifier = Modifier) {
                 listOf("mp3", "m4a", "opus").forEach { value ->
                     FilterChip(selected = audioFormat == value, onClick = { audioFormat = value; savePreference("audio_format", value) }, label = { Text(value.uppercase()) })
                 }
-                FilterChip(selected = true, onClick = { }, enabled = false, label = { Text(audioBitrate.replace("K", " kbps")) })
             }
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 listOf("128K", "192K", "320K").forEach { value ->

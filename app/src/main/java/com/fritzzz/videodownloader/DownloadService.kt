@@ -48,28 +48,33 @@ class DownloadService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_PAUSE_DOWNLOAD) {
             synchronized(this) { latestStartId = maxOf(latestStartId, startId) }
-            val requestedId = intent.getStringExtra(EXTRA_DOWNLOAD_ID) ?: return START_NOT_STICKY
+            val requestedId = intent.getStringExtra(EXTRA_DOWNLOAD_ID) ?: run { stopIfIdle(); return START_NOT_STICKY }
             scope.launch {
-                val dao = DownloadDatabase.get(this@DownloadService).downloads()
-                // A queued job can be paused without starting yt-dlp.
-                if (dao.pauseQueued(requestedId, System.currentTimeMillis()) > 0) return@launch
+                try {
+                    val dao = DownloadDatabase.get(this@DownloadService).downloads()
+                    // A queued job can be paused without starting yt-dlp.
+                    if (dao.pauseQueued(requestedId, System.currentTimeMillis()) > 0) return@launch
                 // If the worker won the QUEUED -> RUNNING race, mark it paused even
                 // during the tiny interval before it publishes its process ID.
                 if (dao.getById(requestedId)?.status == "RUNNING") pausedDownloadIds.add(requestedId)
                 val activeProcess = synchronized(this@DownloadService) {
                     processIds[requestedId]
                 }
-                if (activeProcess != null) {
-                    runCatching { YoutubeDL.getInstance().destroyProcessById(activeProcess) }
+                    if (activeProcess != null) {
+                        runCatching { YoutubeDL.getInstance().destroyProcessById(activeProcess) }
+                    }
+                } finally {
+                    stopIfIdle()
                 }
             }
             return START_NOT_STICKY
         }
         if (intent?.action == ACTION_CANCEL_DOWNLOAD) {
             synchronized(this) { latestStartId = maxOf(latestStartId, startId) }
-            val requestedId = intent.getStringExtra(EXTRA_DOWNLOAD_ID) ?: return START_NOT_STICKY
+            val requestedId = intent.getStringExtra(EXTRA_DOWNLOAD_ID) ?: run { stopIfIdle(); return START_NOT_STICKY }
             scope.launch {
-                val dao = DownloadDatabase.get(this@DownloadService).downloads()
+                try {
+                    val dao = DownloadDatabase.get(this@DownloadService).downloads()
                 val priorStatus = dao.getById(requestedId)?.status
                 val queued = dao.cancelQueued(requestedId, System.currentTimeMillis())
                 if (queued > 0) {
@@ -83,8 +88,11 @@ class DownloadService : Service() {
                 val activeProcess = synchronized(this@DownloadService) {
                     processIds[requestedId]?.also { cancelledProcessIds.add(it) }
                 }
-                if (activeProcess != null) {
-                    runCatching { YoutubeDL.getInstance().destroyProcessById(activeProcess) }
+                    if (activeProcess != null) {
+                        runCatching { YoutubeDL.getInstance().destroyProcessById(activeProcess) }
+                    }
+                } finally {
+                    stopIfIdle()
                 }
             }
             return START_NOT_STICKY
@@ -114,10 +122,11 @@ class DownloadService : Service() {
                     notification("Cancelling queued download…", 0, true)
                 )
             }
+            stopIfIdle()
             return START_NOT_STICKY
         }
         val url = intent?.getStringExtra(EXTRA_URL) ?: run {
-            stopSelf(startId)
+            stopIfIdle()
             return START_NOT_STICKY
         }
         val audio = intent.getBooleanExtra(EXTRA_AUDIO, false)
@@ -456,6 +465,14 @@ class DownloadService : Service() {
             }
         }
         return START_NOT_STICKY
+    }
+
+    /** Stop a control-only service start without interrupting any queued/running transfer. */
+    private fun stopIfIdle() {
+        val stopId = synchronized(this) {
+            if (pendingDownloads == 0) latestStartId else null
+        }
+        stopId?.let { stopSelfResult(it) }
     }
 
     @androidx.annotation.RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)

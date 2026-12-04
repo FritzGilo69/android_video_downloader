@@ -47,3 +47,8 @@ VidSave is designed for local-first operation. It does not require an account. U
 ## Legal
 
 Only download content you own or have permission to download. You are responsible for complying with copyright law and site terms.
+
+
+### Dependency resolution
+
+Gradle resolves Android dependencies from Google Maven and Maven Central, with a Google-hosted Maven Central mirror configured as a fallback to reduce transient Central rate-limit failures in CI.

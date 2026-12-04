@@ -328,7 +328,7 @@ class DownloadService : Service() {
                     )
                 } catch (e: Exception) {
                     val exceededServiceLimit = timedOutProcessId == id
-                    val wasCancelled = (cancelledProcessId == id || cancelledDownloadIds.contains(downloadId)) && !exceededServiceLimit && !wifiPolicyStopped.get()
+                    val wasCancelled = (cancelledProcessId == id || cancelledDownloadIds.contains(downloadId)) && !exceededServiceLimit
                     val result = when {
                         exceededServiceLimit -> "Failed: Android 15 foreground-service time limit reached"
                         wasCancelled -> "Cancelled"

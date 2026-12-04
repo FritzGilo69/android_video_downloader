@@ -224,7 +224,7 @@ class DownloadService : Service() {
                                 put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
                                 put(
                                     MediaStore.MediaColumns.RELATIVE_PATH,
-                                    "${Environment.DIRECTORY_DOWNLOADS}/VideoDownloader"
+                                    "${Environment.DIRECTORY_DOWNLOADS}/VideoDownloader/${if (audio) "Audio" else "Video"}"
                                 )
                                 put(MediaStore.MediaColumns.IS_PENDING, 1)
                             }
@@ -354,7 +354,8 @@ class DownloadService : Service() {
         val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
         return DownloadRules.uniqueFileName(fileName) { candidate ->
             val selection = MediaStore.MediaColumns.DISPLAY_NAME + " = ? AND " + MediaStore.MediaColumns.RELATIVE_PATH + " = ?"
-            val category = if (audio) "Audio" else "Video"\n            val args = arrayOf(candidate, Environment.DIRECTORY_DOWNLOADS + "/VideoDownloader/" + category + "/")
+            val category = if (audio) "Audio" else "Video"
+            val args = arrayOf(candidate, Environment.DIRECTORY_DOWNLOADS + "/VideoDownloader/" + category + "/")
             contentResolver.query(collection, arrayOf(MediaStore.MediaColumns._ID), selection, args, null)?.use {
                 it.moveToFirst()
             } ?: false

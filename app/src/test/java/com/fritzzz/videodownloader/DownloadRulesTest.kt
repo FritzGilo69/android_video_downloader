@@ -38,6 +38,11 @@ class DownloadRulesTest {
         assertTrue(safe.contains("client_secret=[redacted]"))
         assertFalse(safe.contains("hunter2"))
         assertFalse(safe.contains("client-value"))
+        val headerSafe = DownloadRules.safeErrorMessage("Request failed Authorization: Bearer abc.def.ghi and api_key: xyz123")
+        assertFalse(headerSafe.contains("abc.def.ghi"))
+        assertFalse(headerSafe.contains("xyz123"))
+        assertTrue(headerSafe.contains("Bearer [redacted]"))
+        assertTrue(headerSafe.contains("api_key: [redacted]"))
     }
 
     @Test fun fileSizeLabelsDistinguishExactEstimatedAndUnknownValues() {

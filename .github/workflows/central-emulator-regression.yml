@@ -33,7 +33,7 @@ jobs:
       - name: Install Android SDK (retry transient package-download failures)
         run: |
           set -euo pipefail
-          yes | sdkmanager --licenses >/dev/null
+          yes | sdkmanager --licenses >/dev/null || true
           # Google SDK package downloads occasionally return truncated ZIP archives.
           # Clear the SDK manager's partial download cache and retry the complete install.
           for attempt in 1 2 3; do

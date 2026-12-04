@@ -87,10 +87,12 @@ private data class FormatChoice(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val preferences = remember { context.getSharedPreferences("vidsave_preferences", android.content.Context.MODE_PRIVATE) }
     var url by remember(sharedUrl) { mutableStateOf(sharedUrl) }
     var audio by remember { mutableStateOf(false) }
-    var audioOutputFormat by remember { mutableStateOf("mp3") }
-    var audioBitrate by remember { mutableStateOf("192K") }
+    var audioOutputFormat by remember { mutableStateOf(preferences.getString("audio_format", "mp3") ?: "mp3") }
+    var audioBitrate by remember { mutableStateOf(preferences.getString("audio_bitrate", "192K") ?: "192K") }
     var includePlaylist by remember { mutableStateOf(false) }
     var includeSubtitles by remember { mutableStateOf(false) }
     var subtitleLanguages by remember { mutableStateOf("en.*") }
@@ -111,7 +113,6 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
     var clipboardSuggestion by remember {
         mutableStateOf(DownloadRules.extractHttpUrl(clipboard.getText()?.text.orEmpty()))
     }
-    val context = androidx.compose.ui.platform.LocalContext.current
     var history by remember { mutableStateOf(DownloadHistory.latest(context)) }
     val scope = rememberCoroutineScope()
     val destinationLabel = if (DownloadDestination.get(context, audio) == null) {

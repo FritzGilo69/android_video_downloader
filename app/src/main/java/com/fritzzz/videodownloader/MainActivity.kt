@@ -823,6 +823,7 @@ private data class LibraryMedia(
     val name: String,
     val mimeType: String,
     val size: Long,
+    val modifiedAt: Long = 0L,
     val fromSaf: Boolean = false
 ) { val isAudio: Boolean get() = mimeType.startsWith("audio/") }
 
@@ -833,6 +834,7 @@ private fun LibraryPage(modifier: Modifier = Modifier) {
     var filter by remember { mutableIntStateOf(0) }
     var message by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
+    var sort by remember { mutableStateOf("Newest") }
     var loading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -846,7 +848,8 @@ private fun LibraryPage(modifier: Modifier = Modifier) {
             val pathPattern = if (legacyStorage) "%/Download/VideoDownloader/%" else "%Download/VideoDownloader/%"
             val projection = arrayOf(
                 MediaStore.Files.FileColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME,
-                MediaStore.MediaColumns.MIME_TYPE, MediaStore.MediaColumns.SIZE, pathColumn
+                MediaStore.MediaColumns.MIME_TYPE, MediaStore.MediaColumns.SIZE, pathColumn,
+                MediaStore.MediaColumns.DATE_MODIFIED
             )
             val selection = "(" + MediaStore.MediaColumns.MIME_TYPE + " LIKE ? OR " +
                 MediaStore.MediaColumns.MIME_TYPE + " LIKE ?) AND " + pathColumn + " LIKE ?"
@@ -865,7 +868,8 @@ private fun LibraryPage(modifier: Modifier = Modifier) {
                         items[uri.toString()] = LibraryMedia(
                             uri, cursor.getString(nameCol) ?: "Untitled media",
                             cursor.getString(mimeCol) ?: "application/octet-stream",
-                            cursor.getLong(sizeCol)
+                            cursor.getLong(sizeCol),
+                            modifiedAt = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_MODIFIED)) * 1000L
                         )
                     }
                 }
@@ -882,7 +886,8 @@ private fun LibraryPage(modifier: Modifier = Modifier) {
                             android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID,
                             android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
                             android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE,
-                            android.provider.DocumentsContract.Document.COLUMN_SIZE
+                            android.provider.DocumentsContract.Document.COLUMN_SIZE,
+                            android.provider.DocumentsContract.Document.COLUMN_LAST_MODIFIED
                         )
                         context.contentResolver.query(children, columns, null, null,
                             android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME + " ASC")?.use { cursor ->
@@ -898,6 +903,8 @@ private fun LibraryPage(modifier: Modifier = Modifier) {
                                 items[uri.toString()] = LibraryMedia(
                                     uri, cursor.getString(nameCol) ?: "Untitled media", mime,
                                     if (sizeCol >= 0 && !cursor.isNull(sizeCol)) cursor.getLong(sizeCol) else 0L,
+                                    modifiedAt = cursor.getColumnIndex(android.provider.DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+                                        .let { col -> if (col >= 0 && !cursor.isNull(col)) cursor.getLong(col) else 0L },
                                     fromSaf = true
                                 )
                             }
@@ -916,9 +923,16 @@ private fun LibraryPage(modifier: Modifier = Modifier) {
             loading = false
         }
     }
-    val visible = media.filter {
+    val filtered = media.filter {
         (filter == 0 || (filter == 1 && !it.isAudio) || (filter == 2 && it.isAudio)) &&
             it.name.contains(query, ignoreCase = true)
+    }
+    val visible = when (sort) {
+        "Name" -> filtered.sortedBy { it.name.lowercase() }
+        "Largest" -> filtered.sortedByDescending { it.size }
+        "Smallest" -> filtered.sortedBy { it.size }
+        "Type" -> filtered.sortedWith(compareBy<LibraryMedia> { if (it.isAudio) 1 else 0 }.thenBy { it.name.lowercase() })
+        else -> filtered.sortedByDescending { it.modifiedAt }
     }
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())
         .padding(horizontal = 20.dp, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -940,6 +954,19 @@ private fun LibraryPage(modifier: Modifier = Modifier) {
         }
         OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
             singleLine = true, placeholder = { Text("Search downloaded files") })
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Sort by", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.weight(1f))
+            var sortMenu by remember { mutableStateOf(false) }
+            Box {
+                TextButton(onClick = { sortMenu = true }) { Text(sort) }
+                DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                    listOf("Newest", "Name", "Largest", "Smallest", "Type").forEach { option ->
+                        DropdownMenuItem(text = { Text(option) }, onClick = { sort = option; sortMenu = false })
+                    }
+                }
+            }
+        }
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             listOf("All", "Video", "Audio").forEachIndexed { index, label ->
                 SegmentedButton(selected = filter == index, onClick = { filter = index },

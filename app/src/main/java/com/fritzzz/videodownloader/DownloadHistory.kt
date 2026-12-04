@@ -13,9 +13,10 @@ object DownloadHistory {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val items = runCatching { JSONArray(prefs.getString(KEY, "[]")) }.getOrElse { JSONArray() }
         val safeUrl = DownloadRules.safeHistoryUrl(url)
+        val safeStatus = DownloadRules.safeErrorMessage(status)
         val entry = JSONObject()
             .put("url", safeUrl)
-            .put("status", status)
+            .put("status", safeStatus)
             .put("time", System.currentTimeMillis())
         val updated = JSONArray()
         var replaced = false
@@ -49,7 +50,7 @@ object DownloadHistory {
         for (index in 0 until items.length()) {
             val item = runCatching { items.getJSONObject(index) }.getOrNull() ?: continue
             val safeUrl = DownloadRules.safeHistoryUrl(item.optString("url"))
-            val status = item.optString("status")
+            val status = DownloadRules.safeErrorMessage(item.optString("status"))
             sanitized.put(
                 JSONObject()
                     .put("url", safeUrl)

@@ -32,16 +32,24 @@ object YtDlpEngine {
                 return@withLock "yt-dlp " + YoutubeDL.getInstance().versionName(appContext)
             }
 
-            val result = YoutubeDL.getInstance().updateYoutubeDL(
-                appContext,
-                YoutubeDL.UpdateChannel._NIGHTLY
-            )
-            val status = result.toString()
-            if (status != "DONE" && status != "ALREADY_UP_TO_DATE") {
-                throw IllegalStateException("Could not update yt-dlp ($status). Check your internet connection and try again.")
+            // The bundled executable remains usable when the release endpoint is
+            // temporarily unreachable. Do not block all downloads on an update failure.
+            val updateStatus = runCatching {
+                YoutubeDL.getInstance().updateYoutubeDL(
+                    appContext,
+                    YoutubeDL.UpdateChannel._NIGHTLY
+                ).toString()
+            }.getOrElse { "UPDATE_UNAVAILABLE" }
+            if (updateStatus == "DONE" || updateStatus == "ALREADY_UP_TO_DATE") {
+                preferences.edit().putLong(KEY_LAST_SUCCESSFUL_UPDATE, System.currentTimeMillis()).apply()
             }
-            preferences.edit().putLong(KEY_LAST_SUCCESSFUL_UPDATE, System.currentTimeMillis()).apply()
-            "yt-dlp " + YoutubeDL.getInstance().versionName(appContext)
+            val version = runCatching { YoutubeDL.getInstance().versionName(appContext) }
+                .getOrDefault("bundled")
+            if (updateStatus == "DONE" || updateStatus == "ALREADY_UP_TO_DATE") {
+                "yt-dlp $version"
+            } else {
+                "bundled yt-dlp $version (update unavailable)"
+            }
         }
     }
 }

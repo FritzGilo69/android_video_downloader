@@ -28,11 +28,15 @@ class DownloadRulesTest {
     }
 
     @Test fun errorMessagesRedactUrlsAndCredentialValues() {
-        val safe = DownloadRules.safeErrorMessage("Failed at https://example.com/private?access_token=secret&x=1 token=another-secret")
+        val safe = DownloadRules.safeErrorMessage("Failed at https://example.com/private?access_token=secret&x=1 token=another-secret password=hunter2 client_secret=client-value")
         assertTrue(safe.contains("https://example.com"))
         assertFalse(safe.contains("/private"))
         assertFalse(safe.contains("secret"))
         assertTrue(safe.contains("token=[redacted]"))
+        assertTrue(safe.contains("password=[redacted]"))
+        assertTrue(safe.contains("client_secret=[redacted]"))
+        assertFalse(safe.contains("hunter2"))
+        assertFalse(safe.contains("client-value"))
     }
 
     @Test fun fileSizeLabelsDistinguishExactEstimatedAndUnknownValues() {

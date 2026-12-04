@@ -99,7 +99,7 @@ class DownloadService : Service() {
                         }
                         if (activeProcess != null) {
                             runCatching { YoutubeDL.getInstance().destroyProcessById(activeProcess) }
-                        } else if (synchronized(this@DownloadService) { pendingDownloads == 0 }) {
+                        } else if (!scheduledDownloadIds.contains(requestedId)) {
                             // A RUNNING row with no worker belongs to a process that died.
                             dao.setStatus(requestedId, "CANCELLED", System.currentTimeMillis())
                             cancelledDownloadIds.remove(requestedId)

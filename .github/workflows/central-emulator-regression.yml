@@ -46,10 +46,15 @@ jobs:
           done
           echo "Android SDK installation failed after three attempts."
           exit 1
-      - name: Run unit tests and build debug APK
+      - name: Run unit tests and build debug APK (retry transient repository failures)
         run: |
           set -euo pipefail
-          gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
+          for attempt in 1 2 3; do
+            if gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug; then exit 0; fi
+            echo "Gradle build attempt $attempt failed; retrying transient repository/network errors."
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 20)); fi
+          done
+          exit 1
       - name: Validate APK and package
         id: apk
         run: |

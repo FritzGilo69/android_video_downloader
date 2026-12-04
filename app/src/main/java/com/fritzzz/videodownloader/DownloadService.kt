@@ -71,6 +71,8 @@ class DownloadService : Service() {
             return START_NOT_STICKY
         }
         val audio = intent.getBooleanExtra(EXTRA_AUDIO, false)
+        val audioFormat = intent.getStringExtra(EXTRA_AUDIO_FORMAT)?.lowercase()?.takeIf { it in setOf("mp3", "m4a", "opus") } ?: "mp3"
+        val audioQuality = intent.getStringExtra(EXTRA_AUDIO_QUALITY)?.takeIf { it in setOf("128K", "192K", "320K") } ?: "192K"
         val includePlaylist = intent.getBooleanExtra(EXTRA_PLAYLIST, false)
         val formatId = intent.getStringExtra(EXTRA_FORMAT_ID).orEmpty()
         val selectedFormatHasAudio = intent.getBooleanExtra(EXTRA_FORMAT_HAS_AUDIO, false)
@@ -142,8 +144,8 @@ class DownloadService : Service() {
                             request.addOption("-f", "bestaudio/best")
                         }
                         request.addOption("-x")
-                        request.addOption("--audio-format", "mp3")
-                        request.addOption("--audio-quality", "0")
+                        request.addOption("--audio-format", audioFormat)
+                        request.addOption("--audio-quality", audioQuality)
                     } else {
                         if (formatId.isNotBlank()) {
                             request.addOption("-f", DownloadRules.videoFormatSelector(formatId, selectedFormatHasAudio))
@@ -372,6 +374,8 @@ class DownloadService : Service() {
         const val EXTRA_PLAYLIST = "playlist"
         const val EXTRA_FORMAT_ID = "format_id"
         const val EXTRA_FORMAT_HAS_AUDIO = "format_has_audio"
+        const val EXTRA_AUDIO_FORMAT = "audio_format"
+        const val EXTRA_AUDIO_QUALITY = "audio_quality"
         const val EXTRA_TRIM_START = "trim_start"
         const val EXTRA_TRIM_END = "trim_end"
         private const val CHANNEL = "video_downloads"

@@ -1072,6 +1072,17 @@ private fun SettingsPage(modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())
         .padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Text("Settings", style = MaterialTheme.typography.headlineLarge)
+        Text("Appearance", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+        val appearance = remember { mutableStateOf(prefs.getString("appearance", "System") ?: "System") }
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            listOf("System", "Light", "Dark").forEachIndexed { index, option ->
+                SegmentedButton(
+                    selected = appearance.value == option,
+                    onClick = { appearance.value = option; savePreference("appearance", option) },
+                    shape = SegmentedButtonDefaults.itemShape(index, 3)
+                ) { Text(option) }
+            }
+        }
         Text("Downloads", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Default quality", color = MaterialTheme.colorScheme.onSurfaceVariant)

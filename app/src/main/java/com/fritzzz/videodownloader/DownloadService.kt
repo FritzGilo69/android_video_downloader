@@ -130,13 +130,22 @@ class DownloadService : Service() {
             startForeground(NOTIFICATION_ID, notification("Added to download queue", 0, true))
         }
         scope.launch {
-            if (downloadDao.getById(downloadId) == null) downloadDao.upsert(downloadRecord)
+            val existingRecord = downloadDao.getById(downloadId)
+            if (existingRecord == null) {
+                downloadDao.upsert(downloadRecord)
+            } else if (existingRecord.status == "FAILED" || existingRecord.status == "CANCELLED") {
+                // A user retry reuses the original ID and partial folder; reset its state
+                // before entering the worker instead of treating its old terminal state
+                // as a queued-cancellation signal.
+                downloadDao.setStatus(downloadId, "QUEUED", System.currentTimeMillis())
+                downloadDao.setProgress(downloadId, 0, "", 0, System.currentTimeMillis())
+            }
             queueMutex.withLock {
                 val id = "download-$startId"
                 var temporaryFolder: File? = null
                 var completedSuccessfully = false
                 try {
-                    if (downloadDao.getById(downloadId)?.status == "CANCELLED" || cancelledDownloadIds.contains(downloadId)) {
+                    if (cancelledDownloadIds.contains(downloadId)) {
                         cancelledDownloadIds.add(downloadId)
                         error("Download cancelled.")
                     }

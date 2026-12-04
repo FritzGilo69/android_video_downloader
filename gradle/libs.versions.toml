@@ -7,7 +7,8 @@ lifecycle = "2.8.7"
 coreKtx = "1.15.0"
 coroutines = "1.9.0"
 ytDlp = "0.18.1"
-junit = "4.13.2"\ncoil = "2.7.0"
+junit = "4.13.2"
+coil = "2.7.0"
 
 [libraries]
 androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
@@ -22,7 +23,8 @@ kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutine
 youtubedl-library = { module = "io.github.junkfood02.youtubedl-android:library", version.ref = "ytDlp" }
 youtubedl-ffmpeg = { module = "io.github.junkfood02.youtubedl-android:ffmpeg", version.ref = "ytDlp" }
 junit = { module = "junit:junit", version.ref = "junit" }
-androidx-compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }\ncoil-compose = { module = "io.coil-kt:coil-compose", version.ref = "coil" }
+androidx-compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
+coil-compose = { module = "io.coil-kt:coil-compose", version.ref = "coil" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

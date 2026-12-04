@@ -63,8 +63,8 @@ interface DownloadDao {
     @Query("UPDATE downloads SET progress = :progress, speed = :speed, etaSeconds = :eta, updatedAt = :updatedAt WHERE id = :id")
     suspend fun setProgress(id: String, progress: Int, speed: String, eta: Long, updatedAt: Long)
 
-    @Query("UPDATE downloads SET status = 'QUEUED', speed = '', etaSeconds = 0, updatedAt = :updatedAt WHERE status = 'RUNNING'")
-    suspend fun requeueInterrupted(updatedAt: Long): Int
+    @Query("UPDATE downloads SET status = 'FAILED', speed = '', etaSeconds = 0, errorMessage = 'Interrupted when Android stopped the download process', updatedAt = :updatedAt WHERE status = 'RUNNING'")
+    suspend fun markInterrupted(updatedAt: Long): Int
 
     @Query("DELETE FROM downloads WHERE id = :id")
     suspend fun delete(id: String)

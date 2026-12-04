@@ -75,9 +75,13 @@ object DownloadRules {
         }
         val redactedHeaders = Regex("(?i)(authorization\\s*:\\s*(?:bearer|basic)\\s+)[^\\s,;]+")
             .replace(withoutUrls) { match -> match.groupValues[1] + "[redacted]" }
-        val assignmentPattern = Regex("(?i)(?<![A-Za-z0-9_-])(access[_-]?token|refresh[_-]?token|token|authorization|api[_-]?key|client[_-]?secret|password|passwd|session(?:id)?|cookie|signature|sig|auth|key)(\\s*[=:]\\s*)([^&\\s,;]+)")
-        return assignmentPattern.replace(redactedHeaders) { match ->
+        val assignmentPattern = Regex("(?i)(?<![A-Za-z0-9_-])(access[_-]?token|refresh[_-]?token|token|api[_-]?key|client[_-]?secret|password|passwd|session(?:id)?|cookie|signature|sig|auth|key)(\\s*[=:]\\s*)([^&\\s,;]+)")
+        val redactedAssignments = assignmentPattern.replace(redactedHeaders) { match ->
             match.groupValues[1] + match.groupValues[2] + "[redacted]"
+        }
+        val authorizationValue = Regex("(?i)(?<![A-Za-z0-9_-])authorization(\\s*=\\s*)([^&\\s,;]+)")
+        return authorizationValue.replace(redactedAssignments) { match ->
+            "authorization" + match.groupValues[1] + "[redacted]"
         }.take(240)
     }
 

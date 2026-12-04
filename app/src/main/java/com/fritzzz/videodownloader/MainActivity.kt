@@ -165,40 +165,19 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                 Modifier.fillMaxSize()
                     .padding(padding)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 18.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.extraLarge,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 22.dp),
-                        verticalArrangement = Arrangement.spacedBy(9.dp)
-                    ) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            shape = MaterialTheme.shapes.large
-                        ) {
-                            Text(
-                                "SAVE IT FOR LATER",
-                                Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                        }
-                        Text(
-                            "Your media.\nYour library.",
-                            style = MaterialTheme.typography.headlineLarge,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                        Text(
-                            "Download videos and audio in the quality you choose.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f)
-                        )
-                    }
+                    Text("Download", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
+                    Text(
+                        "Paste a link to choose video or audio quality.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
 
                 Card(
@@ -236,8 +215,9 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                             onValueChange = { url = it; onUrlChange(it); formats = emptyList(); selectedFormat = ""; title = ""; thumbnailUrl = null; channelName = ""; mediaDuration = 0 },
                             modifier = Modifier.fillMaxWidth(),
                             placeholder = { Text("Paste a video or audio URL") },
-                            minLines = 2,
-                            shape = MaterialTheme.shapes.large
+                            minLines = 1,
+                            shape = MaterialTheme.shapes.large,
+                            singleLine = true
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                             OutlinedButton(

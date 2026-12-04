@@ -27,6 +27,13 @@ class DownloadRulesTest {
         assertEquals("Saved link", DownloadRules.safeHistoryUrl("not a url"))
     }
 
+    @Test fun fileSizeLabelsDistinguishExactEstimatedAndUnknownValues() {
+        assertEquals("2.0 MB", DownloadRules.formatFileSize(2L * 1024L * 1024L, 0))
+        assertEquals("~512.0 KB (estimated)", DownloadRules.formatFileSize(0, 512L * 1024L))
+        assertEquals("size unknown", DownloadRules.formatFileSize(0, 0))
+        assertEquals("1.0 MB", DownloadRules.formatFileSize(1024L * 1024L, 3L * 1024L * 1024L))
+    }
+
     @Test fun emptyTrimMeansFullDownload() {
         assertNull(DownloadRules.parseTrimRange("", ""))
         assertNull(DownloadRules.parseTrimRange("  ", ""))

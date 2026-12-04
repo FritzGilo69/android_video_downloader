@@ -126,6 +126,7 @@ class DownloadService : Service() {
         val trimStart = intent.getStringExtra(EXTRA_TRIM_START).orEmpty()
         val trimEnd = intent.getStringExtra(EXTRA_TRIM_END).orEmpty()
         val includeSubtitles = intent.getBooleanExtra(EXTRA_INCLUDE_SUBTITLES, false)
+        val testLimitRate = BuildConfig.DEBUG && intent.getBooleanExtra(EXTRA_TEST_LIMIT_RATE, false)
         val subtitleLanguages = if (includeSubtitles) {
             runCatching { DownloadRules.normalizeSubtitleLanguages(intent.getStringExtra(EXTRA_SUBTITLE_LANGUAGES).orEmpty()) }
                 .getOrElse { "en.*" }
@@ -255,6 +256,9 @@ class DownloadService : Service() {
                     if (!folder.exists() && !folder.mkdirs()) error("Cannot create the temporary download folder.")
 
                     val request = YoutubeDLRequest(url)
+                    // Debug-only throttle keeps fixture downloads alive long enough to exercise
+                    // concurrent scheduling and independent pause/cancel controls on CI.
+                    if (testLimitRate) request.addOption("--limit-rate", "128K")
                     request.addOption("-o", File(folder, "%(title).180B.%(ext)s").absolutePath)
                     if (includePlaylist) request.addOption("--yes-playlist") else request.addOption("--no-playlist")
                     request.addOption("--newline")
@@ -556,6 +560,7 @@ class DownloadService : Service() {
         const val EXTRA_TRIM_START = "trim_start"
         const val EXTRA_TRIM_END = "trim_end"
         const val EXTRA_INCLUDE_SUBTITLES = "include_subtitles"
+        const val EXTRA_TEST_LIMIT_RATE = "test_limit_rate"
         const val EXTRA_SUBTITLE_LANGUAGES = "subtitle_languages"
         private const val CHANNEL = "video_downloads"
         private const val NOTIFICATION_ID = 4102

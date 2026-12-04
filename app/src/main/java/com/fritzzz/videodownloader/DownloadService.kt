@@ -166,8 +166,8 @@ class DownloadService : Service() {
                 // Resume keeps the last measured progress and lets yt-dlp continue its .part file.
                 downloadDao.setStatus(downloadId, "QUEUED", System.currentTimeMillis())
             }
-            // Serialize jobs in persisted enqueue order, not whichever IO coroutine
-            // happens to reach Mutex first after Room finishes its write.
+            // Wait for this job's persisted FIFO turn. Several consecutive jobs may
+            // then reserve separate transfer slots and execute concurrently.
             while (downloadDao.getById(downloadId)?.status == "QUEUED" &&
                 downloadDao.getQueued().firstOrNull()?.id != downloadId) {
                 delay(100)

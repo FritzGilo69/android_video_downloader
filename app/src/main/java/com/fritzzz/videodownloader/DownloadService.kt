@@ -21,6 +21,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -162,6 +163,11 @@ class DownloadService : Service() {
             } else if (existingRecord.status == "PAUSED") {
                 // Resume keeps the last measured progress and lets yt-dlp continue its .part file.
                 downloadDao.setStatus(downloadId, "QUEUED", System.currentTimeMillis())
+            }
+            // Serialize jobs in persisted enqueue order, not whichever IO coroutine
+            // happens to reach Mutex first after Room finishes its write.
+            while (downloadDao.getQueued().firstOrNull()?.id?.let { it != downloadId } == true) {
+                delay(100)
             }
             queueMutex.withLock {
                 val id = "download-$startId"

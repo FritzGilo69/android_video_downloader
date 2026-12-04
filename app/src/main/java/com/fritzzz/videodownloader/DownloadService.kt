@@ -8,6 +8,8 @@ import android.app.Service
 import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Environment
 import android.os.IBinder
@@ -156,6 +158,15 @@ class DownloadService : Service() {
                     // History persistence must never bypass queue accounting/final cleanup.
                     runCatching { DownloadHistory.add(this@DownloadService, url, "Downloading") }
                     if (!DownloadRules.isHttpUrl(url)) error("Enter a valid http or https URL.")
+                    val preferences = getSharedPreferences("vidsave_preferences", MODE_PRIVATE)
+                    if (preferences.getBoolean("wifi_only", false)) {
+                        val connectivity = getSystemService(ConnectivityManager::class.java)
+                        val network = connectivity.activeNetwork
+                        val capabilities = network?.let(connectivity::getNetworkCapabilities)
+                        if (capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) != true) {
+                            error("Wi-Fi-only is enabled. Connect to Wi-Fi and retry this download.")
+                        }
+                    }
                     if (Build.VERSION.SDK_INT <= 28 &&
                         checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
                     ) {

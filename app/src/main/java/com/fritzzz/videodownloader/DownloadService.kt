@@ -78,6 +78,11 @@ class DownloadService : Service() {
         val selectedFormatHasAudio = intent.getBooleanExtra(EXTRA_FORMAT_HAS_AUDIO, false)
         val trimStart = intent.getStringExtra(EXTRA_TRIM_START).orEmpty()
         val trimEnd = intent.getStringExtra(EXTRA_TRIM_END).orEmpty()
+        val includeSubtitles = intent.getBooleanExtra(EXTRA_INCLUDE_SUBTITLES, false)
+        val subtitleLanguages = if (includeSubtitles) {
+            runCatching { DownloadRules.normalizeSubtitleLanguages(intent.getStringExtra(EXTRA_SUBTITLE_LANGUAGES).orEmpty()) }
+                .getOrElse { "en.*" }
+        } else ""
 
         val shouldEnterForeground = synchronized(this) {
             val wasIdle = pendingDownloads == 0
@@ -128,6 +133,12 @@ class DownloadService : Service() {
                     if (includePlaylist) request.addOption("--yes-playlist") else request.addOption("--no-playlist")
                     request.addOption("--newline")
                     request.addOption("--no-mtime")
+                    if (includeSubtitles) {
+                        request.addOption("--write-subs")
+                        request.addOption("--write-auto-subs")
+                        request.addOption("--sub-langs", subtitleLanguages)
+                        request.addOption("--sub-format", "srt/best")
+                    }
 
                     DownloadRules.parseTrimRange(trimStart, trimEnd)?.let { range ->
                         request.addOption("--download-sections", "*${range.startSeconds}-${range.endSeconds}")
@@ -164,8 +175,8 @@ class DownloadService : Service() {
                     }
                     if (cancelledProcessId == id) error("Download cancelled.")
 
-                    // Only publish actual media. yt-dlp may also leave metadata, subtitles,
-                    // thumbnails, and other sidecars in the output directory.
+                    // Publish media and explicitly requested subtitle files. Ignore metadata,
+                    // thumbnails, partial downloads, and unrelated yt-dlp sidecars.
                     val outputs = folder.listFiles()?.filter { file ->
                         file.isFile && DownloadRules.isPublishableMediaFileName(file.name)
                     }?.sortedBy { it.name }.orEmpty()
@@ -378,6 +389,8 @@ class DownloadService : Service() {
         const val EXTRA_AUDIO_QUALITY = "audio_quality"
         const val EXTRA_TRIM_START = "trim_start"
         const val EXTRA_TRIM_END = "trim_end"
+        const val EXTRA_INCLUDE_SUBTITLES = "include_subtitles"
+        const val EXTRA_SUBTITLE_LANGUAGES = "subtitle_languages"
         private const val CHANNEL = "video_downloads"
         private const val NOTIFICATION_ID = 4102
     }

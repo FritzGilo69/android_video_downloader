@@ -11,27 +11,27 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// VidSave's visual system: deep ink surfaces, warm action coral and a calm mint accent.
+// VidSave's visual system: deep graphite surfaces with a restrained lavender accent.
 private val VidSaveColors = darkColorScheme(
-    primary = Color(0xFFC5F36B),
-    onPrimary = Color(0xFF202B0B),
-    primaryContainer = Color(0xFF34451B),
-    onPrimaryContainer = Color(0xFFE5F8C2),
-    secondary = Color(0xFF80D9C5),
-    onSecondary = Color(0xFF00382F),
-    secondaryContainer = Color(0xFF164D43),
-    onSecondaryContainer = Color(0xFFB5F5E8),
+    primary = Color(0xFFB8A7F4),
+    onPrimary = Color(0xFF211A3D),
+    primaryContainer = Color(0xFF30245F),
+    onPrimaryContainer = Color(0xFFE8E0FF),
+    secondary = Color(0xFFC5B8F8),
+    onSecondary = Color(0xFF211A3D),
+    secondaryContainer = Color(0xFF30245F),
+    onSecondaryContainer = Color(0xFFE8E0FF),
     tertiary = Color(0xFFB9C8FF),
     onTertiary = Color(0xFF172653),
-    background = Color(0xFF0A0D0A),
-    onBackground = Color(0xFFF1F4EC),
-    surface = Color(0xFF141A14),
-    onSurface = Color(0xFFEAF0E4),
-    surfaceVariant = Color(0xFF20291F),
-    onSurfaceVariant = Color(0xFFB2BDAA),
-    surfaceTint = Color(0xFFC5F36B),
-    outline = Color(0xFF586451),
-    outlineVariant = Color(0xFF303B2C),
+    background = Color(0xFF171717),
+    onBackground = Color(0xFFF3F1F7),
+    surface = Color(0xFF1F1F1F),
+    onSurface = Color(0xFFF1EFF5),
+    surfaceVariant = Color(0xFF292929),
+    onSurfaceVariant = Color(0xFFAAA7B0),
+    surfaceTint = Color(0xFFB8A7F4),
+    outline = Color(0xFF48464D),
+    outlineVariant = Color(0xFF343238),
     error = Color(0xFFFFB4AB),
     onError = Color(0xFF690005)
 )

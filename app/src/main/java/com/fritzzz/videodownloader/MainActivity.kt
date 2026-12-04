@@ -251,9 +251,7 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                                                 val video = !f.vcodec.isNullOrBlank() && f.vcodec != "none"
                                                 val sound = !f.acodec.isNullOrBlank() && f.acodec != "none"
                                                 if (!video && !sound) return@mapNotNull null
-                                                val size = (if (f.fileSize > 0) f.fileSize else f.fileSizeApproximate).takeIf { it > 0 }?.let { bytes ->
-                                                    String.format(java.util.Locale.US, "%.1f MB", bytes / 1048576.0)
-                                                } ?: "size unknown"
+                                                val size = DownloadRules.formatFileSize(f.fileSize, f.fileSizeApproximate)
                                                 val kind = when { video && sound -> "Video + audio"; video -> "Video only"; else -> "Audio only" }
                                                 val resolution = if (f.height > 0) "${f.height}p" else f.formatNote ?: "audio"
                                                 val fps = if (f.fps > 0) " · ${f.fps} fps" else ""

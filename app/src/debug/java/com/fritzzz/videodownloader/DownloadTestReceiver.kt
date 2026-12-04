@@ -16,7 +16,7 @@ import kotlinx.coroutines.launch
  */
 class DownloadTestReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val id = intent.getStringExtra("id") ?: return
+        val id = intent.getStringExtra("id") ?: java.util.UUID.randomUUID().toString()
         val url = intent.getStringExtra("url").orEmpty()
         when (intent.getStringExtra("command") ?: "start") {
             "start", "resume" -> {

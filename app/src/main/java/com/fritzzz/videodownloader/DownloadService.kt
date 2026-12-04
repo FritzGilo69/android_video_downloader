@@ -134,6 +134,7 @@ class DownloadService : Service() {
             queueMutex.withLock {
                 val id = "download-$startId"
                 var temporaryFolder: File? = null
+                var completedSuccessfully = false
                 try {
                     if (downloadDao.getById(downloadId)?.status == "CANCELLED" || cancelledDownloadIds.contains(downloadId)) {
                         cancelledDownloadIds.add(downloadId)
@@ -322,6 +323,7 @@ class DownloadService : Service() {
                     // A history-storage failure must not turn a published download into failure.
                     downloadDao.setProgress(downloadId, 100, "", 0, System.currentTimeMillis())
                     downloadDao.setStatus(downloadId, "COMPLETED", System.currentTimeMillis())
+                    completedSuccessfully = true
                     runCatching { DownloadHistory.add(this@DownloadService, url, "Completed") }
                     DownloadTransferStore.update(this@DownloadService, url, audio, "Completed", 100, "", 0, false, (pendingDownloads - 1).coerceAtLeast(0))
                     getSystemService(NotificationManager::class.java).notify(
@@ -355,7 +357,8 @@ class DownloadService : Service() {
                     cancelledDownloadIds.remove(downloadId)
                     cancelledProcessId = null
                     timedOutProcessId = null
-                    runCatching { temporaryFolder?.deleteRecursively() }
+                    // Keep yt-dlp partial files after failures/cancellation so Retry can continue.
+                    if (completedSuccessfully) runCatching { temporaryFolder?.deleteRecursively() }
                     val stopStartId = synchronized(this@DownloadService) {
                         pendingDownloads = (pendingDownloads - 1).coerceAtLeast(0)
                         if (pendingDownloads == 0) latestStartId else null

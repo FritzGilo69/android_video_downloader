@@ -453,6 +453,15 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
 
 @Composable
 private fun NateApp(sharedUrl: String, onUrlChange: (String) -> Unit) {
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            primary = androidx.compose.ui.graphics.Color(0xFF9B8CFF),
+            secondary = androidx.compose.ui.graphics.Color(0xFF69DCCB),
+            background = androidx.compose.ui.graphics.Color(0xFF0B0D12),
+            surface = androidx.compose.ui.graphics.Color(0xFF151923),
+            surfaceVariant = androidx.compose.ui.graphics.Color(0xFF202635)
+        )
+    ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     val labels = listOf("Home", "Downloads", "Library", "Settings")
     Scaffold(
@@ -464,7 +473,14 @@ private fun NateApp(sharedUrl: String, onUrlChange: (String) -> Unit) {
                         selected = selectedTab == index,
                         onClick = { selectedTab = index },
                         icon = { Icon(icons[index], contentDescription = label) },
-                        label = { Text(label) }
+                        label = { Text(label) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                            indicatorColor = MaterialTheme.colorScheme.surfaceVariant,
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     )
                 }
             }
@@ -479,6 +495,7 @@ private fun NateApp(sharedUrl: String, onUrlChange: (String) -> Unit) {
             2 -> LibraryPage(Modifier.fillMaxSize().padding(padding))
             else -> SettingsPage(Modifier.fillMaxSize().padding(padding))
         }
+    }
     }
 }
 

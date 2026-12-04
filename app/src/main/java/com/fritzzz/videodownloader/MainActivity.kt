@@ -153,6 +153,7 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
     var selectedPlaylistItems by remember { mutableStateOf<Set<String>>(emptySet()) }
     var previewingPlaylist by remember { mutableStateOf(false) }
     var liveStreamDetected by remember { mutableStateOf(false) }
+    var newPipeFallbackUsed by remember { mutableStateOf(false) }
     var includeSubtitles by remember { mutableStateOf(false) }
     var subtitleLanguages by remember { mutableStateOf("en.*") }
     var trimStart by remember { mutableStateOf("") }
@@ -309,6 +310,7 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                                 onClick = {
                                     detecting = true
                                     liveStreamDetected = false
+                                    newPipeFallbackUsed = false
                                     val normalized = DownloadRules.normalizeHttpUrl(url)
                                     url = normalized
                                     onUrlChange(normalized)
@@ -361,7 +363,27 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                                                 showFormatPicker = true
                                             }
                                         } catch (e: Exception) {
-                                            status = "Could not inspect this link: ${DownloadRules.safeErrorMessage(e.message ?: "unsupported source")}"
+                                            val fallback = runCatching {
+                                                withContext(Dispatchers.IO) { NewPipeMetadataFallback.inspect(normalized) }
+                                            }.getOrNull()
+                                            if (fallback != null) {
+                                                newPipeFallbackUsed = true
+                                                title = fallback.title
+                                                thumbnailUrl = fallback.thumbnailUrl
+                                                channelName = fallback.uploader
+                                                mediaDuration = fallback.durationSeconds
+                                                formats = emptyList()
+                                                selectedFormat = ""
+                                                recommendedFormat = ""
+                                                liveStreamDetected = fallback.isLive
+                                                status = if (fallback.isLive) {
+                                                    "yt-dlp inspection failed; NewPipe identified a live manifest. Download will retry through yt-dlp from the current point."
+                                                } else {
+                                                    "NewPipe recovered source metadata, but could not provide yt-dlp format IDs. Download will retry with yt-dlp's automatic format selection."
+                                                }
+                                            } else {
+                                                status = "Could not inspect this link with yt-dlp or NewPipe: ${DownloadRules.safeErrorMessage(e.message ?: "unsupported source")}"
+                                            }
                                         } finally { detecting = false }
                                     }
                                 },
@@ -567,7 +589,7 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                             }
                         } else {
                             Text(
-                                "Detect formats to choose the source's available resolutions, codecs and sizes.",
+                                if (newPipeFallbackUsed) "NewPipe recovered metadata. Source-specific format selection is unavailable; the download will retry with yt-dlp automatic format selection." else "Detect formats to choose the source's available resolutions, codecs and sizes.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

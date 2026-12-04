@@ -24,7 +24,9 @@ class DownloadTestReceiver : BroadcastReceiver() {
                 val serviceIntent = Intent(context, DownloadService::class.java).apply {
                     putExtra(DownloadService.EXTRA_URL, url)
                     putExtra(DownloadService.EXTRA_DOWNLOAD_ID, id)
-                    putExtra(DownloadService.EXTRA_AUDIO, false)
+                    putExtra(DownloadService.EXTRA_AUDIO, intent.getBooleanExtra("audio", false))
+                    putExtra(DownloadService.EXTRA_AUDIO_FORMAT, intent.getStringExtra("audioFormat") ?: "mp3")
+                    putExtra(DownloadService.EXTRA_AUDIO_QUALITY, intent.getStringExtra("audioQuality") ?: "192K")
                     putExtra(DownloadService.EXTRA_PLAYLIST, false)
                     putExtra(DownloadService.EXTRA_FORMAT_HAS_AUDIO, false)
                     putExtra(DownloadService.EXTRA_TEST_LIMIT_RATE, true)

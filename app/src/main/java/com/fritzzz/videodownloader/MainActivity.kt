@@ -695,6 +695,8 @@ private fun VidSaveApp(sharedUrl: String, onUrlChange: (String) -> Unit) {
 
 private fun retryDownload(context: android.content.Context, item: DownloadEntity) {
     val intent = Intent(context, DownloadService::class.java).apply {
+        // Reuse the durable job identity so yt-dlp can continue its retained partial file.
+        putExtra(DownloadService.EXTRA_DOWNLOAD_ID, item.id)
         putExtra(DownloadService.EXTRA_URL, item.url)
         putExtra(DownloadService.EXTRA_AUDIO, item.audio)
         putExtra(DownloadService.EXTRA_FORMAT_ID, item.formatId)

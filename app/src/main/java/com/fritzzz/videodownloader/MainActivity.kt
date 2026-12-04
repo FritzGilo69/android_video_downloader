@@ -719,7 +719,8 @@ private fun DownloadsPage(modifier: Modifier = Modifier, onOpenLibrary: () -> Un
     val records by dao.observeAll().collectAsState(initial = emptyList())
     var selectedFilter by remember { mutableIntStateOf(0) }
 
-    val active = records.filter { it.status in setOf("QUEUED", "RUNNING", "PAUSED") }
+    // Present active work in the same oldest-first order used by the durable queue.
+    val active = records.filter { it.status in setOf("QUEUED", "RUNNING", "PAUSED") }.sortedBy { it.createdAt }
     val completed = records.filter { it.status == "COMPLETED" }
     val failed = records.filter { it.status in setOf("FAILED", "CANCELLED") }
     val visible = when (selectedFilter) { 0 -> active; 1 -> completed; else -> failed }
@@ -748,7 +749,7 @@ private fun DownloadsPage(modifier: Modifier = Modifier, onOpenLibrary: () -> Un
             }
             EmptyState(heading, description)
         } else {
-            visible.forEach { item ->
+            visible.forEachIndexed { index, item ->
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     shape = MaterialTheme.shapes.extraLarge) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -772,7 +773,7 @@ private fun DownloadsPage(modifier: Modifier = Modifier, onOpenLibrary: () -> Un
                         if (item.status == "RUNNING" || item.status == "QUEUED" || item.status == "PAUSED") {
                             LinearProgressIndicator(progress = item.progress / 100f, modifier = Modifier.fillMaxWidth())
                             val details = when {
-                                item.status == "QUEUED" -> "Waiting in queue"
+                                item.status == "QUEUED" -> "Queued · position ${active.take(index + 1).count { it.status == "QUEUED" }}"
                                 item.status == "PAUSED" -> "Paused"
                                 else -> buildString {
                                     append("Downloading · ${item.progress}%")

@@ -13,35 +13,35 @@ import androidx.compose.ui.unit.sp
 
 // VidSave's visual system: deep ink surfaces, warm action coral and a calm mint accent.
 private val VidSaveColors = darkColorScheme(
-    primary = Color(0xFFFF8E79),
-    onPrimary = Color(0xFF32120D),
-    primaryContainer = Color(0xFF55251E),
-    onPrimaryContainer = Color(0xFFFFDAD2),
-    secondary = Color(0xFF80E0CC),
+    primary = Color(0xFFC5F36B),
+    onPrimary = Color(0xFF202B0B),
+    primaryContainer = Color(0xFF34451B),
+    onPrimaryContainer = Color(0xFFE5F8C2),
+    secondary = Color(0xFF80D9C5),
     onSecondary = Color(0xFF00382F),
     secondaryContainer = Color(0xFF164D43),
     onSecondaryContainer = Color(0xFFB5F5E8),
     tertiary = Color(0xFFB9C8FF),
     onTertiary = Color(0xFF172653),
-    background = Color(0xFF080D12),
-    onBackground = Color(0xFFF0F3F6),
-    surface = Color(0xFF101820),
-    onSurface = Color(0xFFEAF0F4),
-    surfaceVariant = Color(0xFF1B2732),
-    onSurfaceVariant = Color(0xFFAFBBC6),
-    surfaceTint = Color(0xFFFF8E79),
-    outline = Color(0xFF53616D),
-    outlineVariant = Color(0xFF303D48),
+    background = Color(0xFF0A0D0A),
+    onBackground = Color(0xFFF1F4EC),
+    surface = Color(0xFF141A14),
+    onSurface = Color(0xFFEAF0E4),
+    surfaceVariant = Color(0xFF20291F),
+    onSurfaceVariant = Color(0xFFB2BDAA),
+    surfaceTint = Color(0xFFC5F36B),
+    outline = Color(0xFF586451),
+    outlineVariant = Color(0xFF303B2C),
     error = Color(0xFFFFB4AB),
     onError = Color(0xFF690005)
 )
 
 private val VidSaveShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(13.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(30.dp)
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(18.dp),
+    extraLarge = RoundedCornerShape(22.dp)
 )
 
 private val VidSaveTypography = Typography().let { base ->

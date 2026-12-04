@@ -83,6 +83,8 @@ private data class FormatChoice(
 private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
     var url by remember(sharedUrl) { mutableStateOf(sharedUrl) }
     var audio by remember { mutableStateOf(false) }
+    var audioOutputFormat by remember { mutableStateOf("mp3") }
+    var audioBitrate by remember { mutableStateOf("192K") }
     var includePlaylist by remember { mutableStateOf(false) }
     var trimStart by remember { mutableStateOf("") }
     var trimEnd by remember { mutableStateOf("") }
@@ -324,6 +326,28 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                                 label = { Text("Audio · MP3") }
                             )
                         }
+                        if (audio) {
+                            Text("Audio file type", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf("mp3", "m4a", "opus").forEach { format ->
+                                    FilterChip(
+                                        selected = audioOutputFormat == format,
+                                        onClick = { audioOutputFormat = format },
+                                        label = { Text(format.uppercase()) }
+                                    )
+                                }
+                            }
+                            Text("Audio bitrate", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf("128K", "192K", "320K").forEach { bitrate ->
+                                    FilterChip(
+                                        selected = audioBitrate == bitrate,
+                                        onClick = { audioBitrate = bitrate },
+                                        label = { Text(bitrate) }
+                                    )
+                                }
+                            }
+                        }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -409,6 +433,8 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                                 putExtra(DownloadService.EXTRA_PLAYLIST, includePlaylist)
                                 putExtra(DownloadService.EXTRA_FORMAT_ID, selectedFormat)
                                 putExtra(DownloadService.EXTRA_FORMAT_HAS_AUDIO, formats.firstOrNull { it.id == selectedFormat }?.hasAudio == true)
+                                putExtra(DownloadService.EXTRA_AUDIO_FORMAT, audioOutputFormat)
+                                putExtra(DownloadService.EXTRA_AUDIO_QUALITY, audioBitrate)
                                 putExtra(DownloadService.EXTRA_TRIM_START, trimStart)
                                 putExtra(DownloadService.EXTRA_TRIM_END, trimEnd)
                             }

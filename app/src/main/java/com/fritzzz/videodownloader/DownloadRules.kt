@@ -16,6 +16,21 @@ object DownloadRules {
             !uri.host.isNullOrBlank()
     }
 
+    /**
+     * Returns a history-safe origin only. Query strings, fragments, credentials and
+     * path segments are intentionally omitted because URLs may contain session tokens.
+     */
+    fun safeHistoryUrl(value: String): String {
+        val uri = runCatching { URI(value.trim()) }.getOrNull() ?: return "Saved link"
+        val scheme = uri.scheme?.lowercase()?.takeIf { it == "http" || it == "https" } ?: return "Saved link"
+        val host = uri.host?.takeIf { it.isNotBlank() } ?: return "Saved link"
+        val port = uri.port.takeIf { it > 0 && it != if (scheme == "https") 443 else 80 }
+        return buildString {
+            append(scheme).append("://").append(host.lowercase())
+            port?.let { append(':').append(it) }
+        }
+    }
+
     fun extractHttpUrl(text: String): String? {
         val candidate = Regex("https?://[^\\s<>\\\"']+", RegexOption.IGNORE_CASE)
             .find(text)?.value?.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '}')

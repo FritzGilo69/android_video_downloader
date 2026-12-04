@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -142,16 +143,17 @@ private data class FormatChoice(
 @Composable
 private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val playlistViewModel: PlaylistPreviewViewModel = viewModel()
+    val playlistState by playlistViewModel.state.collectAsState()
+    val playlistPreview = playlistState.preview
+    val previewingPlaylist = playlistState.isLoading
     val preferences = remember { context.getSharedPreferences("vidsave_preferences", android.content.Context.MODE_PRIVATE) }
     var url by remember(sharedUrl) { mutableStateOf(sharedUrl) }
     var audio by remember { mutableStateOf(false) }
     var audioOutputFormat by remember { mutableStateOf(preferences.getString("audio_format", "mp3") ?: "mp3") }
     var audioBitrate by remember { mutableStateOf(preferences.getString("audio_bitrate", "192K") ?: "192K") }
     var includePlaylist by remember { mutableStateOf(false) }
-    var playlistPreview by remember { mutableStateOf<PlaylistPreview?>(null) }
-    var playlistPreviewUrl by remember { mutableStateOf("") }
     var selectedPlaylistItems by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var previewingPlaylist by remember { mutableStateOf(false) }
     var liveStreamDetected by remember { mutableStateOf(false) }
     var newPipeFallbackUsed by remember { mutableStateOf(false) }
     var includeSubtitles by remember { mutableStateOf(false) }
@@ -175,6 +177,18 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
     }
     var history by remember { mutableStateOf(DownloadHistory.latest(context)) }
     val scope = rememberCoroutineScope()
+    LaunchedEffect(playlistState) {
+        if (!playlistState.isLoading && playlistState.sourceUrl.isNotBlank()) {
+            val preview = playlistState.preview
+            if (preview != null) {
+                selectedPlaylistItems = preview.items.map { it.id }.toSet()
+                status = "Loaded ${preview.items.size} playlist items."
+            } else if (playlistState.error != null) {
+                selectedPlaylistItems = emptySet()
+                status = "Could not preview playlist: ${playlistState.error}"
+            }
+        }
+    }
     val destinationLabel = if (DownloadDestination.get(context, audio) == null) {
         if (audio) "Downloads/VideoDownloader/Audio" else "Downloads/VideoDownloader/Video"
     } else {
@@ -472,31 +486,15 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
 
                         OutlinedButton(
                             onClick = {
-                                previewingPlaylist = true
                                 status = "Reading playlist items…"
-                                scope.launch {
-                                    try {
-                                        val preview = withContext(Dispatchers.IO) { PlaylistPreviewer.inspect(url.trim()) }
-                                        playlistPreview = preview
-                                        playlistPreviewUrl = url.trim()
-                                        selectedPlaylistItems = preview.items.map { it.id }.toSet()
-                                        status = "Loaded ${preview.items.size} playlist items."
-                                    } catch (e: Exception) {
-                                        playlistPreview = null
-                                        playlistPreviewUrl = ""
-                                        selectedPlaylistItems = emptySet()
-                                        status = "Could not preview playlist: ${DownloadRules.safeErrorMessage(e.message)}"
-                                    } finally {
-                                        previewingPlaylist = false
-                                    }
-                                }
+                                playlistViewModel.preview(url.trim())
                             },
                             enabled = DownloadRules.isHttpUrl(url) && !previewingPlaylist,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(if (previewingPlaylist) "Reading playlist…" else "Preview and select playlist items")
                         }
-                        if (playlistPreview != null && playlistPreviewUrl == url.trim()) {
+                        if (playlistPreview != null && playlistState.sourceUrl == url.trim()) {
                             val preview = playlistPreview!!
                             Card(
                                 modifier = Modifier.fillMaxWidth(),

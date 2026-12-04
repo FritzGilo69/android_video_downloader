@@ -231,7 +231,11 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                                             thumbnailUrl = info.thumbnail?.takeIf { it.startsWith("https://") }
                                             channelName = info.uploader.orEmpty()
                                             mediaDuration = info.duration
-                                            val manifestOnlyLive = info.duration <= 0 && info.formats.orEmpty().any { format ->\n                                                val manifest = format.manifestUrl.orEmpty().lowercase()\n                                                manifest.contains(".m3u8") || manifest.contains(".mpd")\n                                            }\n                                            formats = if (manifestOnlyLive) emptyList() else info.formats.orEmpty().mapNotNull { f ->
+                                            val manifestOnlyLive = info.duration <= 0 && info.formats.orEmpty().any { format ->
+                                                val manifest = format.manifestUrl.orEmpty().lowercase()
+                                                manifest.contains(".m3u8") || manifest.contains(".mpd")
+                                            }
+                                            formats = if (manifestOnlyLive) emptyList() else info.formats.orEmpty().mapNotNull { f ->
                                                 val id = f.formatId ?: return@mapNotNull null
                                                 val video = !f.vcodec.isNullOrBlank() && f.vcodec != "none"
                                                 val sound = !f.acodec.isNullOrBlank() && f.acodec != "none"
@@ -245,7 +249,8 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                                                 val codecs = listOfNotNull(f.ext, f.vcodec?.takeUnless { it == "none" }, f.acodec?.takeUnless { it == "none" }).distinct().joinToString(" / ")
                                                 FormatChoice(id, "$resolution · $kind", f.height, video, sound, f.ext.orEmpty().uppercase(), codecs, f.fps, size)
                                             }.distinctBy { it.id }.sortedWith(compareByDescending<FormatChoice> { it.height }.thenByDescending { it.hasAudio })
-                                            if (manifestOnlyLive) status = "This appears to be a live HLS/DASH stream. Live-stream downloading is not supported yet."\n                                            else if (formats.isEmpty()) status = "The source returned no selectable formats."
+                                            if (manifestOnlyLive) status = "This appears to be a live HLS/DASH stream. Live-stream downloading is not supported yet."
+                                            else if (formats.isEmpty()) status = "The source returned no selectable formats."
                                             else {
                                                 recommendedFormat = formats.firstOrNull { it.hasVideo && it.hasAudio }?.id
                                                     ?: formats.filter { it.hasVideo }.maxByOrNull { it.height }?.id.orEmpty()

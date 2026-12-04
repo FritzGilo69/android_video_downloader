@@ -71,6 +71,7 @@ class DownloadService : Service() {
                     cancelledDownloadIds.add(requestedId)
                     return@launch
                 }
+                if (dao.getById(requestedId)?.status == "RUNNING") cancelledDownloadIds.add(requestedId)
                 val activeProcess = synchronized(this@DownloadService) {
                     if (currentDownloadId == requestedId) {
                         cancelledProcessId = processId
@@ -194,6 +195,7 @@ class DownloadService : Service() {
                             cancelNextQueued = false
                         }
                     }
+                    if (cancelledDownloadIds.contains(downloadId)) error("Download cancelled.")
                     if (pausedDownloadIds.contains(downloadId)) error("Download paused.")
                     getSystemService(NotificationManager::class.java).notify(
                         downloadNotificationId(downloadId),

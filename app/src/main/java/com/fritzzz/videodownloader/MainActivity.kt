@@ -350,7 +350,7 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                                                 showFormatPicker = true
                                             }
                                         } catch (e: Exception) {
-                                            status = "Could not inspect this link: ${e.message ?: "unsupported source"}"
+                                            status = "Could not inspect this link: ${DownloadRules.safeErrorMessage(e.message ?: "unsupported source")}"
                                         } finally { detecting = false }
                                     }
                                 },

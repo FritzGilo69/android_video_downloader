@@ -705,16 +705,16 @@ private fun LibraryPage(modifier: Modifier = Modifier) {
 @Composable
 private fun SettingsPage(modifier: Modifier = Modifier) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var destination by remember {
-        mutableStateOf(if (DownloadDestination.get(context) == null) "Downloads/VideoDownloader" else "Custom folder selected")
-    }
+    var videoDestination by remember { mutableStateOf(if (DownloadDestination.get(context, false) == null) "Downloads/VideoDownloader/Video" else "Custom video folder") }
+    var audioDestination by remember { mutableStateOf(if (DownloadDestination.get(context, true) == null) "Downloads/VideoDownloader/Audio" else "Custom audio folder") }
     var message by remember { mutableStateOf("") }
+    var pickingAudio by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) runCatching {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-            DownloadDestination.set(context, uri)
-            destination = "Custom folder selected"
-            message = "New downloads will use this folder."
+            DownloadDestination.set(context, uri, pickingAudio)
+            if (pickingAudio) audioDestination = "Custom audio folder" else videoDestination = "Custom video folder"
+            message = "Destination updated. New downloads will use this folder."
         }.onFailure { message = "Could not save folder access: " + (it.message ?: "permission error") }
     }
     Column(
@@ -722,34 +722,37 @@ private fun SettingsPage(modifier: Modifier = Modifier) {
             .padding(horizontal = 20.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-        PageHeading("Settings", "Control where VidSave stores your downloads.")
-        Card(
-            Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            shape = MaterialTheme.shapes.large
-        ) {
-            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(Icons.Default.Download, null, tint = MaterialTheme.colorScheme.primary)
-                    Text("Storage location", style = MaterialTheme.typography.titleMedium)
+        PageHeading("Settings", "Choose separate destinations for each media type.")
+        DestinationCard(
+            title = "Video downloads",
+            description = "MP4 and other video files",
+            destination = videoDestination,
+            onChoose = { pickingAudio = false; picker.launch(null) },
+            onRestore = {
+                DownloadDestination.get(context, false)?.let { uri ->
+                    runCatching { context.contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
                 }
-                Text("CURRENT DESTINATION", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(destination, style = MaterialTheme.typography.bodyMedium)
-                Button(onClick = { picker.launch(null) }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Choose download folder")
-                }
-                OutlinedButton(onClick = {
-                    DownloadDestination.get(context)?.let { uri ->
-                        runCatching { context.contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
-                    }
-                    DownloadDestination.clear(context)
-                    destination = "Downloads/VideoDownloader"
-                    message = "Default folder restored."
-                }, modifier = Modifier.fillMaxWidth()) { Text("Restore default") }
-                if (message.isNotBlank()) {
-                    Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
-                }
+                DownloadDestination.clear(context, false)
+                videoDestination = "Downloads/VideoDownloader/Video"
+                message = "Video destination restored."
             }
+        )
+        DestinationCard(
+            title = "Audio downloads",
+            description = "MP3, M4A, OPUS and other audio files",
+            destination = audioDestination,
+            onChoose = { pickingAudio = true; picker.launch(null) },
+            onRestore = {
+                DownloadDestination.get(context, true)?.let { uri ->
+                    runCatching { context.contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+                }
+                DownloadDestination.clear(context, true)
+                audioDestination = "Downloads/VideoDownloader/Audio"
+                message = "Audio destination restored."
+            }
+        )
+        if (message.isNotBlank()) {
+            Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
         }
         Card(
             Modifier.fillMaxWidth(),
@@ -764,6 +767,30 @@ private fun SettingsPage(modifier: Modifier = Modifier) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun DestinationCard(
+    title: String,
+    description: String,
+    destination: String,
+    onChoose: () -> Unit,
+    onRestore: () -> Unit
+) {
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = MaterialTheme.shapes.large
+    ) {
+        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("CURRENT DESTINATION", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(destination, style = MaterialTheme.typography.bodyMedium)
+            Button(onClick = onChoose, modifier = Modifier.fillMaxWidth()) { Text("Choose folder") }
+            OutlinedButton(onClick = onRestore, modifier = Modifier.fillMaxWidth()) { Text("Restore default") }
         }
     }
 }

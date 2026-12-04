@@ -688,17 +688,19 @@ private fun LibraryPage(modifier: Modifier = Modifier) {
         val result = withContext(Dispatchers.IO) {
             val items = linkedMapOf<String, LibraryMedia>()
             val collection = MediaStore.Files.getContentUri("external")
+            val legacyStorage = Build.VERSION.SDK_INT < 29
+            val pathColumn = if (legacyStorage) MediaStore.Files.FileColumns.DATA else MediaStore.MediaColumns.RELATIVE_PATH
+            val pathPattern = if (legacyStorage) "%/Download/VideoDownloader/%" else "%Download/VideoDownloader/%"
             val projection = arrayOf(
                 MediaStore.Files.FileColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME,
-                MediaStore.MediaColumns.MIME_TYPE, MediaStore.MediaColumns.SIZE
+                MediaStore.MediaColumns.MIME_TYPE, MediaStore.MediaColumns.SIZE, pathColumn
             )
             val selection = "(" + MediaStore.MediaColumns.MIME_TYPE + " LIKE ? OR " +
-                MediaStore.MediaColumns.MIME_TYPE + " LIKE ?) AND " +
-                MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ?"
+                MediaStore.MediaColumns.MIME_TYPE + " LIKE ?) AND " + pathColumn + " LIKE ?"
             runCatching {
                 context.contentResolver.query(
                     collection, projection, selection,
-                    arrayOf("video/%", "audio/%", "%Download/VideoDownloader/%"),
+                    arrayOf("video/%", "audio/%", pathPattern),
                     MediaStore.MediaColumns.DATE_MODIFIED + " DESC"
                 )?.use { cursor ->
                     val idCol = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns._ID)

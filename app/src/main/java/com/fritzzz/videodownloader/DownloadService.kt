@@ -120,6 +120,16 @@ class DownloadService : Service() {
                         error("Storage permission is required to save files on this Android version.")
                     }
 
+                    getSystemService(NotificationManager::class.java).notify(
+                        NOTIFICATION_ID,
+                        notification("Checking for yt-dlp updates…", 0, true)
+                    )
+                    val engineVersion = YtDlpEngine.ensureReady(this@DownloadService)
+                    getSystemService(NotificationManager::class.java).notify(
+                        NOTIFICATION_ID,
+                        notification("Engine ready ($engineVersion). Starting download…", 0, true)
+                    )
+
                     val jobRoot = File(
                         getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: filesDir,
                         "VideoDownloader"

@@ -1,7 +1,7 @@
 package com.fritzzz.videodownloader
 
 import android.content.Context
-import com.yausername.youtubedl_android.FFmpeg
+import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock

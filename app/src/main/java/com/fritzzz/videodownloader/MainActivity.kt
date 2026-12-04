@@ -137,30 +137,6 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
     val playlistPreview = playlistState.preview
     val previewingPlaylist = playlistState.isLoading
 
-    LaunchedEffect(inspectionState.sourceUrl, inspectionState.result, inspectionState.error, inspectionState.isLoading) {
-        if (inspectionState.sourceUrl.isNotBlank() && inspectionState.sourceUrl == url) {
-            detecting = inspectionState.isLoading
-            inspectionState.result?.let { result ->
-                title = result.title
-                thumbnailUrl = result.thumbnailUrl
-                channelName = result.uploader
-                mediaDuration = result.durationSeconds
-                formats = result.formats
-                recommendedFormat = result.recommendedFormat
-                selectedFormat = result.selectedFormat
-                liveStreamDetected = result.isLive
-                newPipeFallbackUsed = result.usedNewPipeFallback
-                status = when {
-                    result.isLive -> "Live stream detected. Download will capture from the current point and continue until the stream ends."
-                    result.usedNewPipeFallback -> "NewPipe recovered source metadata; download will use yt-dlp automatic format selection."
-                    result.formats.isEmpty() -> "The source returned no selectable formats."
-                    else -> "Engine ready (${result.engineStatus}). Found ${result.formats.size} formats."
-                }
-                if (result.formats.isNotEmpty()) showFormatPicker = true
-            }
-            inspectionState.error?.let { status = it }
-        }
-    }
     val preferences = remember { context.getSharedPreferences("vidsave_preferences", android.content.Context.MODE_PRIVATE) }
     var url by remember(sharedUrl) { mutableStateOf(sharedUrl) }
     var audio by remember { mutableStateOf(false) }
@@ -185,6 +161,30 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
     var mediaDuration by remember { mutableIntStateOf(0) }
     var showFormatPicker by remember { mutableStateOf(false) }
     var detecting by remember { mutableStateOf(false) }
+    LaunchedEffect(inspectionState.sourceUrl, inspectionState.result, inspectionState.error, inspectionState.isLoading) {
+        if (inspectionState.sourceUrl.isNotBlank() && inspectionState.sourceUrl == url) {
+            detecting = inspectionState.isLoading
+            inspectionState.result?.let { result ->
+                title = result.title
+                thumbnailUrl = result.thumbnailUrl
+                channelName = result.uploader
+                mediaDuration = result.durationSeconds
+                formats = result.formats
+                recommendedFormat = result.recommendedFormat
+                selectedFormat = result.selectedFormat
+                liveStreamDetected = result.isLive
+                newPipeFallbackUsed = result.usedNewPipeFallback
+                status = when {
+                    result.isLive -> "Live stream detected. Download will capture from the current point and continue until the stream ends."
+                    result.usedNewPipeFallback -> "NewPipe recovered source metadata; download will use yt-dlp automatic format selection."
+                    result.formats.isEmpty() -> "The source returned no selectable formats."
+                    else -> "Engine ready (${result.engineStatus}). Found ${result.formats.size} formats."
+                }
+                if (result.formats.isNotEmpty()) showFormatPicker = true
+            }
+            inspectionState.error?.let { status = it }
+        }
+    }
     val clipboard = LocalClipboardManager.current
     var clipboardSuggestion by remember {
         mutableStateOf(DownloadRules.extractHttpUrl(clipboard.getText()?.text.orEmpty()))

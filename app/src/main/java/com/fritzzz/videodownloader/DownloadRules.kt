@@ -65,6 +65,16 @@ object DownloadRules {
         }
     }
 
+    /** Exact sizes are shown as measured; yt-dlp's estimated sizes are explicitly marked. */
+    fun formatFileSize(exactBytes: Long, approximateBytes: Long): String {
+        val exact = exactBytes.takeIf { it > 0 }
+        val bytes = exact ?: approximateBytes.takeIf { it > 0 } ?: return "size unknown"
+        val amount = if (bytes >= 1024L * 1024L) bytes / 1048576.0 else bytes / 1024.0
+        val unit = if (bytes >= 1024L * 1024L) "MB" else "KB"
+        val formatted = String.format(java.util.Locale.US, "%.1f %s", amount, unit)
+        return if (exact == null) "~$formatted (estimated)" else formatted
+    }
+
     fun parseTrimRange(start: String, end: String): TrimRange? {
         val hasStart = start.isNotBlank()
         val hasEnd = end.isNotBlank()

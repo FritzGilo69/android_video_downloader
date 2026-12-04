@@ -2,6 +2,8 @@ package com.fritzzz.videodownloader
 
 import android.Manifest
 import android.content.Intent
+import android.content.ContentUris
+import android.provider.MediaStore
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Build
@@ -659,46 +661,117 @@ private fun DownloadsPage(modifier: Modifier = Modifier) {
     }
 }
 
+private data class LibraryMedia(
+    val uri: android.net.Uri,
+    val name: String,
+    val mimeType: String,
+    val size: Long
+) { val isAudio: Boolean get() = mimeType.startsWith("audio/") }
+
 @Composable
 private fun LibraryPage(modifier: Modifier = Modifier) {
-    Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
-    ) {
-        PageHeading("Library", "Your saved media, organized your way.")
-        Card(
-            Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            shape = MaterialTheme.shapes.large
-        ) {
-            Column(
-                Modifier.fillMaxWidth().padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Surface(
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.VideoLibrary, null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(24.dp))
-                    }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var media by remember { mutableStateOf<List<LibraryMedia>>(emptyList()) }
+    var filter by remember { mutableIntStateOf(0) }
+    var message by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf("") }
+
+    fun refresh() {
+        val items = mutableListOf<LibraryMedia>()
+        val collection = MediaStore.Files.getContentUri("external")
+        val projection = arrayOf(MediaStore.Files.FileColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME,
+            MediaStore.MediaColumns.MIME_TYPE, MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.RELATIVE_PATH)
+        val selection = "(" + MediaStore.MediaColumns.MIME_TYPE + " LIKE ? OR " +
+            MediaStore.MediaColumns.MIME_TYPE + " LIKE ?) AND " + MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ?"
+        runCatching {
+            context.contentResolver.query(collection, projection, selection,
+                arrayOf("video/%", "audio/%", "%VideoDownloader%"),
+                MediaStore.MediaColumns.DATE_MODIFIED + " DESC")?.use { cursor ->
+                val idCol = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns._ID)
+                val nameCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
+                val mimeCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.MIME_TYPE)
+                val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
+                while (cursor.moveToNext()) {
+                    items += LibraryMedia(ContentUris.withAppendedId(collection, cursor.getLong(idCol)),
+                        cursor.getString(nameCol) ?: "Untitled media",
+                        cursor.getString(mimeCol) ?: "application/octet-stream", cursor.getLong(sizeCol))
                 }
-                Text("Your media stays on your device", style = MaterialTheme.typography.titleLarge)
-                Text(
-                    "VidSave stores completed downloads in your chosen folder. Browse, play, move, and share those files with your device's file manager or media player.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            }
+        }.onFailure { message = "Could not read media: " + (it.message ?: "storage access error") }
+        media = items
+    }
+
+    LaunchedEffect(Unit) { refresh() }
+    val visible = media.filter {
+        (filter == 0 || (filter == 1 && !it.isAudio) || (filter == 2 && it.isAudio)) &&
+            it.name.contains(query, ignoreCase = true)
+    }
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())
+        .padding(horizontal = 20.dp, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        PageHeading("Library", "Browse and manage downloaded media on this device.")
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("${media.size} files", style = MaterialTheme.typography.titleMedium)
+                Text("Downloads/VideoDownloader", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            OutlinedButton(onClick = { refresh() }) { Text("Refresh") }
+        }
+        OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
+            singleLine = true, placeholder = { Text("Search downloaded files") })
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            listOf("All", "Video", "Audio").forEachIndexed { index, label ->
+                SegmentedButton(selected = filter == index, onClick = { filter = index },
+                    shape = SegmentedButtonDefaults.itemShape(index, 3)) { Text(label) }
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("HOW IT WORKS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            LibraryStep("01", "Choose a destination", "Set the folder where new downloads should be saved in Settings.")
-            LibraryStep("02", "Download your media", "Completed files are written to that folder on your device.")
-            LibraryStep("03", "Open and manage files", "Use your file manager to play, rename, move, or share saved media.")
+        if (visible.isEmpty()) {
+            EmptyState(if (media.isEmpty()) "No downloaded media yet" else "No matching files",
+                if (media.isEmpty()) "Completed downloads in the default VidSave folders appear here. Custom SAF folders remain browsable in their selected location."
+                else "Try another search or media filter.")
+        } else {
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                shape = MaterialTheme.shapes.large) {
+                Column {
+                    visible.forEachIndexed { index, item ->
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(if (item.isAudio) Icons.Default.Download else Icons.Default.VideoLibrary,
+                                contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(item.name, style = MaterialTheme.typography.titleSmall, maxLines = 2)
+                                Text("${if (item.isAudio) "Audio" else "Video"} · " +
+                                    android.text.format.Formatter.formatFileSize(context, item.size),
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            IconButton(onClick = {
+                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(item.uri, item.mimeType)
+                                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
+                                    .onFailure { message = "No compatible player found." }
+                            }) { Icon(Icons.Default.PlayArrow, contentDescription = "Play") }
+                            IconButton(onClick = {
+                                val send = Intent(Intent.ACTION_SEND).setType(item.mimeType)
+                                    .putExtra(Intent.EXTRA_STREAM, item.uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                runCatching { context.startActivity(Intent.createChooser(send, "Share media")) }
+                                    .onFailure { message = "Could not share this file." }
+                            }) { Icon(Icons.Default.Share, contentDescription = "Share") }
+                            IconButton(onClick = {
+                                runCatching {
+                                    if (context.contentResolver.delete(item.uri, null, null) > 0) {
+                                        message = "File deleted."; refresh()
+                                    } else message = "Android did not delete this file."
+                                }.onFailure { message = "Delete not permitted. Use your file manager to remove this file." }
+                            }) { Icon(Icons.Default.Delete, contentDescription = "Delete") }
+                        }
+                        if (index != visible.lastIndex) HorizontalDivider(
+                            modifier = Modifier.padding(start = 42.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    }
+                }
+            }
         }
+        if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.secondary)
     }
 }
 

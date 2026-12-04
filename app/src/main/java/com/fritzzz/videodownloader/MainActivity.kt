@@ -51,6 +51,10 @@ private fun formatMediaDuration(seconds: Int): String {
 
 class MainActivity : ComponentActivity() {
     private var incoming by mutableStateOf("")
+    private var recoveryStarted = false
+    private val storagePermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) recoverQueuedDownloads()
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         incoming = readIncoming(intent)
@@ -59,7 +63,7 @@ class MainActivity : ComponentActivity() {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1001)
         }
         if (Build.VERSION.SDK_INT <= 28 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), 1002)
+            storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
         } else {
             recoverQueuedDownloads()
         }
@@ -99,13 +103,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 1002 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
-            recoverQueuedDownloads()
-        }
-    }
-
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -117,9 +114,6 @@ class MainActivity : ComponentActivity() {
         else -> ""
     }
 
-    companion object {
-        @Volatile private var recoveryStarted = false
-    }
 }
 
 private data class FormatChoice(

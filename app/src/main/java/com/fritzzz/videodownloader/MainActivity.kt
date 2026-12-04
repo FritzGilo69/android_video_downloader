@@ -109,7 +109,7 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
     var history by remember { mutableStateOf(DownloadHistory.latest(context)) }
     val scope = rememberCoroutineScope()
     var destinationLabel by remember {
-        mutableStateOf(if (DownloadDestination.get(context) == null) "Downloads/VideoDownloader" else "Custom folder selected")
+        mutableStateOf(if (DownloadDestination.get(context, false) == null) "Downloads/VideoDownloader" else "Custom folder selected")
     }
     val destinationPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
@@ -118,7 +118,7 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                     uri,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                 )
-                DownloadDestination.set(context, uri)
+                DownloadDestination.set(context, uri, false)
                 destinationLabel = "Custom folder selected"
                 status = "Future downloads will be saved in the selected folder."
             }.onFailure {
@@ -424,7 +424,7 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                             }
                             TextButton(onClick = {
                                 runCatching {
-                                    DownloadDestination.get(context)?.let { uri ->
+                                    DownloadDestination.get(context, false)?.let { uri ->
                                         runCatching {
                                             context.contentResolver.releasePersistableUriPermission(
                                                 uri,
@@ -432,7 +432,7 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                                             )
                                         }
                                     }
-                                    DownloadDestination.clear(context)
+                                    DownloadDestination.clear(context, false)
                                     destinationLabel = "Downloads/VideoDownloader"
                                     status = "Default download folder restored."
                                 }.onFailure { status = "Could not reset folder access: " + it.message }

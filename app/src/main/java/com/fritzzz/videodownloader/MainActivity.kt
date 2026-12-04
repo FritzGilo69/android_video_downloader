@@ -726,12 +726,14 @@ private fun DownloadsPage(modifier: Modifier = Modifier, onOpenLibrary: () -> Un
                             }
                             Text(details, style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (item.status == "RUNNING") {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                    OutlinedButton(onClick = {
-                                        context.startService(Intent(context, DownloadService::class.java).setAction(DownloadService.ACTION_CANCEL_CURRENT))
-                                    }) { Text("Cancel current") }
-                                }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                OutlinedButton(onClick = {
+                                    context.startService(
+                                        Intent(context, DownloadService::class.java)
+                                            .setAction(DownloadService.ACTION_CANCEL_DOWNLOAD)
+                                            .putExtra(DownloadService.EXTRA_DOWNLOAD_ID, item.id)
+                                    )
+                                }) { Text("Cancel this download") }
                             }
                         } else if (item.status == "FAILED" && item.errorMessage.isNotBlank()) {
                             Text(item.errorMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)

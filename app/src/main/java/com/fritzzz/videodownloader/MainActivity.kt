@@ -152,6 +152,7 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
     var playlistPreviewUrl by remember { mutableStateOf("") }
     var selectedPlaylistItems by remember { mutableStateOf<Set<String>>(emptySet()) }
     var previewingPlaylist by remember { mutableStateOf(false) }
+    var liveStreamDetected by remember { mutableStateOf(false) }
     var includeSubtitles by remember { mutableStateOf(false) }
     var subtitleLanguages by remember { mutableStateOf("en.*") }
     var trimStart by remember { mutableStateOf("") }
@@ -307,6 +308,7 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                                 enabled = DownloadRules.isHttpUrl(url) && !detecting,
                                 onClick = {
                                     detecting = true
+                                    liveStreamDetected = false
                                     val normalized = DownloadRules.normalizeHttpUrl(url)
                                     url = normalized
                                     onUrlChange(normalized)
@@ -324,6 +326,7 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                                                 val manifest = format.manifestUrl.orEmpty().lowercase()
                                                 manifest.contains(".m3u8") || manifest.contains(".mpd")
                                             }
+                                            liveStreamDetected = manifestOnlyLive
                                             formats = if (manifestOnlyLive) emptyList() else info.formats.orEmpty().mapNotNull { f ->
                                                 val id = f.formatId ?: return@mapNotNull null
                                                 val video = !f.vcodec.isNullOrBlank() && f.vcodec != "none"
@@ -336,7 +339,11 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                                                 val codecs = listOfNotNull(f.ext, f.vcodec?.takeUnless { it == "none" }, f.acodec?.takeUnless { it == "none" }).distinct().joinToString(" / ")
                                                 FormatChoice(id, "$resolution · $kind", f.height, video, sound, f.ext.orEmpty().uppercase(), codecs, f.fps, size)
                                             }.distinctBy { it.id }.sortedWith(compareByDescending<FormatChoice> { it.height }.thenByDescending { it.hasAudio })
-                                            if (manifestOnlyLive) status = "This appears to be a live HLS/DASH stream. Live-stream downloading is not supported yet."
+                                            if (manifestOnlyLive) {
+                                                selectedFormat = ""
+                                                recommendedFormat = ""
+                                                status = "Live stream detected. Download will capture from the current point and continue until the stream ends."
+                                            }
                                             else if (formats.isEmpty()) status = "The source returned no selectable formats."
                                             else {
                                                 recommendedFormat = formats.firstOrNull { it.hasVideo && it.hasAudio }?.id
@@ -547,7 +554,13 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                                 singleLine = true
                             )
                         }
-                        if (formats.isNotEmpty()) {
+                        if (liveStreamDetected) {
+                            Text(
+                                "LIVE STREAM DETECTED · The download engine will capture the stream from the current point. Long-running streams can be paused or cancelled from Downloads.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                        } else if (formats.isNotEmpty()) {
                             val selected = formats.firstOrNull { it.id == selectedFormat }
                             OutlinedButton(onClick = { formatTab = if (audio) 1 else 0; showFormatPicker = true }, modifier = Modifier.fillMaxWidth()) {
                                 Text(if (selected == null) "Choose source quality" else "Quality · ${selected.label}")
@@ -642,8 +655,8 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                                     putExtra(DownloadService.EXTRA_FORMAT_HAS_AUDIO, if (selectedItems.isEmpty()) formats.firstOrNull { it.id == selectedFormat }?.hasAudio == true else false)
                                     putExtra(DownloadService.EXTRA_AUDIO_FORMAT, audioOutputFormat)
                                     putExtra(DownloadService.EXTRA_AUDIO_QUALITY, audioBitrate)
-                                    putExtra(DownloadService.EXTRA_TRIM_START, trimStart)
-                                    putExtra(DownloadService.EXTRA_TRIM_END, trimEnd)
+                                    putExtra(DownloadService.EXTRA_TRIM_START, if (liveStreamDetected) "" else trimStart)
+                                    putExtra(DownloadService.EXTRA_TRIM_END, if (liveStreamDetected) "" else trimEnd)
                                     putExtra(DownloadService.EXTRA_INCLUDE_SUBTITLES, includeSubtitles)
                                     if (includeSubtitles) putExtra(DownloadService.EXTRA_SUBTITLE_LANGUAGES, DownloadRules.normalizeSubtitleLanguages(subtitleLanguages))
                                 }
@@ -651,6 +664,8 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                             }
                             status = if (selectedItems.isNotEmpty()) {
                                 "Queued ${selectedItems.size} selected playlist items."
+                            } else if (liveStreamDetected) {
+                                "Live stream capture started from the current point. Use Downloads to monitor, pause or cancel it."
                             } else {
                                 "Download started. Check the notification for progress."
                             }

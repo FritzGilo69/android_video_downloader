@@ -639,8 +639,6 @@ private fun VidSaveApp(sharedUrl: String, onUrlChange: (String) -> Unit) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
 private fun retryDownload(context: android.content.Context, item: DownloadEntity) {
     val intent = Intent(context, DownloadService::class.java).apply {
         putExtra(DownloadService.EXTRA_URL, item.url)
@@ -658,6 +656,7 @@ private fun retryDownload(context: android.content.Context, item: DownloadEntity
     androidx.core.content.ContextCompat.startForegroundService(context, intent)
 }
 
+@Composable
 private fun DownloadsPage(modifier: Modifier = Modifier, onOpenLibrary: () -> Unit = {}) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val dao = remember { DownloadDatabase.get(context).downloads() }

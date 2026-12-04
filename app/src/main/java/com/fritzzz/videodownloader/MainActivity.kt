@@ -36,7 +36,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         incoming = readIncoming(intent)
-        setContent { NateApp(incoming) { incoming = it } }
+        setContent { VidSaveTheme { NateApp(incoming) { incoming = it } } }
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1001)
         } else if (Build.VERSION.SDK_INT <= 28 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
@@ -78,6 +78,9 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
     var showFormatPicker by remember { mutableStateOf(false) }
     var detecting by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
+    var clipboardSuggestion by remember {
+        mutableStateOf(DownloadRules.extractHttpUrl(clipboard.getText()?.text.orEmpty()))
+    }
     val context = androidx.compose.ui.platform.LocalContext.current
     var history by remember { mutableStateOf(DownloadHistory.latest(context)) }
     val scope = rememberCoroutineScope()
@@ -100,16 +103,7 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
         }
     }
 
-    MaterialTheme(
-        colorScheme = darkColorScheme(
-            primary = androidx.compose.ui.graphics.Color(0xFF9B8CFF),
-            secondary = androidx.compose.ui.graphics.Color(0xFF69DCCB),
-            background = androidx.compose.ui.graphics.Color(0xFF0B0D12),
-            surface = androidx.compose.ui.graphics.Color(0xFF151923),
-            surfaceVariant = androidx.compose.ui.graphics.Color(0xFF202635)
-        )
-    ) {
-        Scaffold(
+    Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
                 TopAppBar(
@@ -172,6 +166,20 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                             Icon(Icons.Default.Link, null, tint = MaterialTheme.colorScheme.primary)
                             Text("SOURCE LINK", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
+                        clipboardSuggestion?.let { copiedUrl ->
+                            AssistChip(
+                                onClick = {
+                                    url = copiedUrl
+                                    onUrlChange(copiedUrl)
+                                    clipboardSuggestion = null
+                                    formats = emptyList()
+                                    selectedFormat = ""
+                                    title = ""
+                                },
+                                label = { Text("Paste copied link?") },
+                                leadingIcon = { Icon(Icons.Default.ContentPaste, contentDescription = null) }
+                            )
+                        }
                         OutlinedTextField(
                             value = url,
                             onValueChange = { url = it; onUrlChange(it); formats = emptyList(); selectedFormat = ""; title = "" },
@@ -185,7 +193,7 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                                 onClick = {
                                     clipboard.getText()?.text?.let {
                                         val value = DownloadRules.extractHttpUrl(it) ?: it.trim()
-                                        url = value; onUrlChange(value); formats = emptyList(); selectedFormat = ""; title = ""
+                                        url = value; onUrlChange(value); clipboardSuggestion = null; formats = emptyList(); selectedFormat = ""; title = ""
                                     }
                                 },
                                 modifier = Modifier.weight(1f)
@@ -198,10 +206,13 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                                 enabled = DownloadRules.isHttpUrl(url) && !detecting,
                                 onClick = {
                                     detecting = true
+                                    val normalized = DownloadRules.normalizeHttpUrl(url)
+                                    url = normalized
+                                    onUrlChange(normalized)
                                     status = "Inspecting source formats…"
                                     scope.launch {
                                         try {
-                                            val info = withContext(Dispatchers.IO) { YoutubeDL.getInstance().getInfo(url.trim()) }
+                                            val info = withContext(Dispatchers.IO) { YoutubeDL.getInstance().getInfo(normalized) }
                                             title = info.title.orEmpty()
                                             formats = info.formats.orEmpty().mapNotNull { f ->
                                                 val id = f.formatId ?: return@mapNotNull null
@@ -427,7 +438,6 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                 )
             }
         }
-    }
 
     if (showFormatPicker) {
         AlertDialog(
@@ -453,15 +463,6 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
 
 @Composable
 private fun NateApp(sharedUrl: String, onUrlChange: (String) -> Unit) {
-    MaterialTheme(
-        colorScheme = darkColorScheme(
-            primary = androidx.compose.ui.graphics.Color(0xFF9B8CFF),
-            secondary = androidx.compose.ui.graphics.Color(0xFF69DCCB),
-            background = androidx.compose.ui.graphics.Color(0xFF0B0D12),
-            surface = androidx.compose.ui.graphics.Color(0xFF151923),
-            surfaceVariant = androidx.compose.ui.graphics.Color(0xFF202635)
-        )
-    ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     val labels = listOf("Home", "Downloads", "Library", "Settings")
     Scaffold(
@@ -495,7 +496,6 @@ private fun NateApp(sharedUrl: String, onUrlChange: (String) -> Unit) {
             2 -> LibraryPage(Modifier.fillMaxSize().padding(padding))
             else -> SettingsPage(Modifier.fillMaxSize().padding(padding))
         }
-    }
     }
 }
 

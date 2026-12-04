@@ -16,6 +16,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -32,7 +36,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         incoming = readIncoming(intent)
-        setContent { DownloaderScreen(incoming) { incoming = it } }
+        setContent { NateApp(incoming) { incoming = it } }
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1001)
         } else if (Build.VERSION.SDK_INT <= 28 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
@@ -96,13 +100,13 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
         }
     }
 
-    MaterialTheme(colorScheme = darkColorScheme()) {
-        Scaffold(topBar = { TopAppBar(title = { Text("Video Downloader") }) }) { padding ->
+    MaterialTheme(colorScheme = darkColorScheme(primary = androidx.compose.ui.graphics.Color(0xFF63D6C5), secondary = androidx.compose.ui.graphics.Color(0xFF8BB8FF), background = androidx.compose.ui.graphics.Color(0xFF0D1117), surface = androidx.compose.ui.graphics.Color(0xFF151B23), surfaceVariant = androidx.compose.ui.graphics.Color(0xFF202936))) {
+        Scaffold(topBar = { TopAppBar(title = { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(34.dp)) { Box(contentAlignment = Alignment.Center) { Text("N", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleLarge) } }; Column { Text("Nate", style = MaterialTheme.typography.titleMedium); Text("VIDEO DOWNLOADER", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } } }) }) { padding ->
             Column(
                 Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Text("Save media from the web", style = MaterialTheme.typography.headlineMedium)
+                Text("Download anything you can access.", style = MaterialTheme.typography.headlineMedium)
                 Text("Share a link to this app or paste it below. Detect the formats actually offered by the source before downloading.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(
                     value = url, onValueChange = { url = it; onUrlChange(it); formats = emptyList(); selectedFormat = ""; title = "" },
@@ -296,5 +300,125 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
             },
             confirmButton = { TextButton(onClick = { showFormatPicker = false }) { Text("Close") } }
         )
+    }
+}
+
+
+@Composable
+private fun NateApp(sharedUrl: String, onUrlChange: (String) -> Unit) {
+    var selectedTab by remember { mutableIntStateOf(0) }
+    val labels = listOf("Home", "Downloads", "Library", "Settings")
+    Scaffold(
+        bottomBar = {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                val icons = listOf(Icons.Default.Home, Icons.Default.History, Icons.Default.VideoLibrary, Icons.Default.Settings)
+                labels.forEachIndexed { index, label ->
+                    NavigationBarItem(
+                        selected = selectedTab == index,
+                        onClick = { selectedTab = index },
+                        icon = { Icon(icons[index], contentDescription = label) },
+                        label = { Text(label) }
+                    )
+                }
+            }
+        },
+        containerColor = MaterialTheme.colorScheme.background
+    ) { padding ->
+        when (selectedTab) {
+            0 -> Box(Modifier.fillMaxSize().padding(padding)) {
+                DownloaderScreen(sharedUrl, onUrlChange)
+            }
+            1 -> DownloadsPage(Modifier.fillMaxSize().padding(padding))
+            2 -> LibraryPage(Modifier.fillMaxSize().padding(padding))
+            else -> SettingsPage(Modifier.fillMaxSize().padding(padding))
+        }
+    }
+}
+
+@Composable
+private fun DownloadsPage(modifier: Modifier = Modifier) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var history by remember { mutableStateOf(DownloadHistory.latest(context)) }
+    Column(modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("Downloads", style = MaterialTheme.typography.headlineMedium)
+        Text("Your recent download activity", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedButton(onClick = { history = DownloadHistory.latest(context) }) { Icon(Icons.Default.History, null); Spacer(Modifier.width(8.dp)); Text("Refresh activity") }
+        if (history.isEmpty()) {
+            EmptyState("No downloads yet", "Downloads you start will appear here.")
+        } else {
+            history.forEach { (itemUrl, itemStatus) ->
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(itemStatus, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                        Text(itemUrl, style = MaterialTheme.typography.bodyMedium, maxLines = 3)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryPage(modifier: Modifier = Modifier) {
+    Column(modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("Library", style = MaterialTheme.typography.headlineMedium)
+        Text("Your saved media", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        EmptyState("Your library is ready", "Completed files are saved to your selected download folder. Open that folder with your device's file manager to play, organize, or share them.")
+    }
+}
+
+@Composable
+private fun SettingsPage(modifier: Modifier = Modifier) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var destination by remember {
+        mutableStateOf(if (DownloadDestination.get(context) == null) "Downloads/VideoDownloader" else "Custom folder selected")
+    }
+    var message by remember { mutableStateOf("") }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) runCatching {
+            context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            DownloadDestination.set(context, uri)
+            destination = "Custom folder selected"
+            message = "New downloads will use this folder."
+        }.onFailure { message = "Could not save folder access: " + (it.message ?: "permission error") }
+    }
+    Column(modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("Settings", style = MaterialTheme.typography.headlineMedium)
+        Text("Control where your downloads are stored.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Download location", style = MaterialTheme.typography.titleMedium)
+                Text(destination, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Button(onClick = { picker.launch(null) }, modifier = Modifier.fillMaxWidth()) { Text("Choose download folder") }
+                OutlinedButton(onClick = {
+                    DownloadDestination.get(context)?.let { uri ->
+                        runCatching { context.contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+                    }
+                    DownloadDestination.clear(context)
+                    destination = "Downloads/VideoDownloader"
+                    message = "Default folder restored."
+                }, modifier = Modifier.fillMaxWidth()) { Text("Restore default folder") }
+            }
+        }
+        if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary)
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("About Nate Video Downloader", style = MaterialTheme.typography.titleMedium)
+                Text("Format detection and downloading are powered by yt-dlp. Available formats depend on the source website.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyState(title: String, description: String) {
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.size(58.dp)) {
+                Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.VideoLibrary, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp)) }
+            }
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }

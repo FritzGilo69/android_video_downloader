@@ -108,7 +108,8 @@ class DownloadService : Service() {
                 .getOrElse { "en.*" }
         } else ""
 
-        val downloadId = UUID.randomUUID().toString()
+        // Recovered queue entries reuse their durable Room ID instead of creating duplicates.
+        val downloadId = intent.getStringExtra(EXTRA_DOWNLOAD_ID) ?: UUID.randomUUID().toString()
         val downloadDao = DownloadDatabase.get(this).downloads()
         val createdAt = System.currentTimeMillis()
         val downloadRecord = DownloadEntity(
@@ -129,7 +130,7 @@ class DownloadService : Service() {
             startForeground(NOTIFICATION_ID, notification("Added to download queue", 0, true))
         }
         scope.launch {
-            downloadDao.upsert(downloadRecord)
+            if (downloadDao.getById(downloadId) == null) downloadDao.upsert(downloadRecord)
             queueMutex.withLock {
                 val id = "download-$startId"
                 var temporaryFolder: File? = null

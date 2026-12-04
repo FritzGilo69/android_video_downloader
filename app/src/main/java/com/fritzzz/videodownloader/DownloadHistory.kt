@@ -40,14 +40,27 @@ object DownloadHistory {
     }
 
     fun latest(context: Context, limit: Int = 8): List<Pair<String, String>> {
-        val items = runCatching {
-            JSONArray(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, "[]"))
-        }.getOrElse { JSONArray() }
-        return (0 until minOf(items.length(), limit)).mapNotNull { index ->
-            runCatching {
-                val item = items.getJSONObject(index)
-                item.optString("url") to item.optString("status")
-            }.getOrNull()
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val items = runCatching { JSONArray(prefs.getString(KEY, "[]")) }.getOrElse { JSONArray() }
+        // Migrate entries written by older app versions, which stored complete source URLs.
+        // Redaction on read ensures old query tokens and private paths are not retained.
+        val sanitized = JSONArray()
+        val visible = mutableListOf<Pair<String, String>>()
+        for (index in 0 until items.length()) {
+            val item = runCatching { items.getJSONObject(index) }.getOrNull() ?: continue
+            val safeUrl = DownloadRules.safeHistoryUrl(item.optString("url"))
+            val status = item.optString("status")
+            sanitized.put(
+                JSONObject()
+                    .put("url", safeUrl)
+                    .put("status", status)
+                    .put("time", item.optLong("time"))
+            )
+            if (visible.size < limit) visible += safeUrl to status
         }
+        if (sanitized.toString() != items.toString()) {
+            prefs.edit().putString(KEY, sanitized.toString()).apply()
+        }
+        return visible
     }
 }

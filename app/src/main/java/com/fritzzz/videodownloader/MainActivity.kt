@@ -578,15 +578,52 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
 }
 
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun VidSaveApp(sharedUrl: String, onUrlChange: (String) -> Unit) {
     var selectedTab by remember { mutableIntStateOf(0) }
     val labels = listOf("Home", "Downloads", "Library", "Settings")
     Scaffold(
+        topBar = {
+            if (selectedTab != 0) {
+                TopAppBar(
+                    title = {
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(labels[selectedTab], style = MaterialTheme.typography.titleLarge)
+                            Text(
+                                when (selectedTab) {
+                                    1 -> "Track your recent download activity"
+                                    2 -> "Your saved video and audio"
+                                    else -> "Make VidSave work your way"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    },
+                    navigationIcon = {
+                        Surface(
+                            modifier = Modifier.padding(start = 14.dp, end = 10.dp).size(34.dp),
+                            shape = MaterialTheme.shapes.medium,
+                            color = MaterialTheme.colorScheme.primary
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text("V", color = MaterialTheme.colorScheme.onPrimary,
+                                    style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                            }
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        titleContentColor = MaterialTheme.colorScheme.onBackground
+                    )
+                )
+            }
+        },
         bottomBar = {
             NavigationBar(
                 containerColor = MaterialTheme.colorScheme.surface,
-                tonalElevation = 8.dp
+                tonalElevation = 0.dp
             ) {
                 val icons = listOf(Icons.Default.Home, Icons.Default.History, Icons.Default.VideoLibrary, Icons.Default.Settings)
                 labels.forEachIndexed { index, label ->

@@ -17,7 +17,8 @@ class MediaExtractionRepository {
     fun inspectWithNewPipe(url: String): NewPipeMediaInfo = NewPipeMetadataFallback.inspect(url)
 
     suspend fun inspectMedia(context: Context, url: String): MediaInspectionResult = withContext(Dispatchers.IO) {
-        val engineStatus = YtDlpEngine.ensureReady(context.applicationContext)
+        val engineStatus = runCatching { YtDlpEngine.ensureReady(context.applicationContext) }
+            .getOrElse { "yt-dlp unavailable: ${DownloadRules.safeErrorMessage(it.message)}" }
         try {
             val info = YoutubeDL.getInstance().getInfo(url)
             val isLive = MediaExtractionRules.isManifestOnlyLive(

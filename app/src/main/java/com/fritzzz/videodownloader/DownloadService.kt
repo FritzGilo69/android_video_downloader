@@ -32,6 +32,8 @@ class DownloadService : Service() {
     private val queueMutex = Mutex()
     @Volatile private var processId: String? = null
     @Volatile private var cancelledProcessId: String? = null
+    @Volatile private var pausedProcessId: String? = null
+    private val pausedDownloadIds = java.util.Collections.synchronizedSet(mutableSetOf<String>())
     @Volatile private var currentUrl: String? = null
     @Volatile private var currentDownloadId: String? = null
     private val cancelledDownloadIds = java.util.Collections.synchronizedSet(mutableSetOf<String>())
@@ -43,6 +45,25 @@ class DownloadService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_PAUSE_DOWNLOAD) {
+            val requestedId = intent.getStringExtra(EXTRA_DOWNLOAD_ID) ?: return START_NOT_STICKY
+            scope.launch {
+                val dao = DownloadDatabase.get(this@DownloadService).downloads()
+                // A queued job can be paused without starting yt-dlp.
+                if (dao.pauseQueued(requestedId, System.currentTimeMillis()) > 0) return@launch
+                val activeProcess = synchronized(this@DownloadService) {
+                    if (currentDownloadId == requestedId) {
+                        pausedDownloadIds.add(requestedId)
+                        pausedProcessId = processId
+                        processId
+                    } else null
+                }
+                if (activeProcess != null) {
+                    runCatching { YoutubeDL.getInstance().destroyProcessById(activeProcess) }
+                }
+            }
+            return START_NOT_STICKY
+        }
         if (intent?.action == ACTION_CANCEL_DOWNLOAD) {
             val requestedId = intent.getStringExtra(EXTRA_DOWNLOAD_ID) ?: return START_NOT_STICKY
             scope.launch {
@@ -230,6 +251,7 @@ class DownloadService : Service() {
                     }
 
                     if (cancelledProcessId == id) error("Download cancelled.")
+                    if (pausedDownloadIds.contains(downloadId)) error("Download paused.")
                     YoutubeDL.getInstance().execute(request, id, false) { progress, eta, speed ->
                         val pct = progress.toInt().coerceIn(0, 100)
                         DownloadTransferStore.update(this@DownloadService, url, audio, "Downloading", pct, speed.orEmpty(), eta, true, pendingDownloads)
@@ -241,6 +263,7 @@ class DownloadService : Service() {
                         )
                     }
                     if (cancelledProcessId == id) error("Download cancelled.")
+                    if (pausedDownloadIds.contains(downloadId)) error("Download paused.")
 
                     // Publish media and explicitly requested subtitle files. Ignore metadata,
                     // thumbnails, partial downloads, and unrelated yt-dlp sidecars.
@@ -341,20 +364,23 @@ class DownloadService : Service() {
                     )
                 } catch (e: Exception) {
                     val exceededServiceLimit = timedOutProcessId == id
-                    val wasCancelled = (cancelledProcessId == id || cancelledDownloadIds.contains(downloadId)) && !exceededServiceLimit
+                    val wasPaused = pausedDownloadIds.contains(downloadId) && !exceededServiceLimit
+                    val wasCancelled = (cancelledProcessId == id || cancelledDownloadIds.contains(downloadId)) && !exceededServiceLimit && !wasPaused
                     val result = when {
+                        wasPaused -> "Paused"
                         exceededServiceLimit -> "Failed: Android 15 foreground-service time limit reached"
                         wasCancelled -> "Cancelled"
                         else -> "Failed: ${DownloadRules.safeErrorMessage(e.message)}"
                     }
                     val message = when {
                         exceededServiceLimit -> "Download stopped: Android foreground-service time limit reached."
+                        wasPaused -> "Download paused. Resume anytime to continue the partial file."
                         wasCancelled -> "Download cancelled."
                         else -> "Download failed: ${DownloadRules.safeErrorMessage(e.message)}"
                     }
-                    downloadDao.setStatus(downloadId, if (wasCancelled) "CANCELLED" else "FAILED", System.currentTimeMillis(), if (wasCancelled) "" else DownloadRules.safeErrorMessage(e.message))
+                    downloadDao.setStatus(downloadId, when { wasPaused -> "PAUSED"; wasCancelled -> "CANCELLED"; else -> "FAILED" }, System.currentTimeMillis(), if (wasCancelled || wasPaused) "" else DownloadRules.safeErrorMessage(e.message))
                     runCatching { DownloadHistory.add(this@DownloadService, url, result) }
-                    DownloadTransferStore.update(this@DownloadService, url, audio, if (wasCancelled) "Cancelled" else "Failed", 0, "", 0, false, (pendingDownloads - 1).coerceAtLeast(0))
+                    DownloadTransferStore.update(this@DownloadService, url, audio, when { wasPaused -> "Paused"; wasCancelled -> "Cancelled"; else -> "Failed" }, if (wasPaused) (downloadDao.getById(downloadId)?.progress ?: 0) else 0, "", 0, false, (pendingDownloads - 1).coerceAtLeast(0))
                     getSystemService(NotificationManager::class.java).notify(
                         downloadNotificationId(downloadId),
                         notification(message, 0, false, downloadId)
@@ -364,7 +390,9 @@ class DownloadService : Service() {
                     currentUrl = null
                     currentDownloadId = null
                     cancelledDownloadIds.remove(downloadId)
+                    pausedDownloadIds.remove(downloadId)
                     cancelledProcessId = null
+                    pausedProcessId = null
                     timedOutProcessId = null
                     // Keep yt-dlp partial files after failures/cancellation so Retry can continue.
                     if (completedSuccessfully) runCatching { temporaryFolder?.deleteRecursively() }
@@ -467,6 +495,7 @@ class DownloadService : Service() {
 
     companion object {
         const val ACTION_CANCEL_CURRENT = "com.fritzzz.videodownloader.CANCEL_CURRENT"
+        const val ACTION_PAUSE_DOWNLOAD = "com.fritzzz.videodownloader.PAUSE_DOWNLOAD"
         const val ACTION_CANCEL_DOWNLOAD = "com.fritzzz.videodownloader.CANCEL_DOWNLOAD"
         const val EXTRA_DOWNLOAD_ID = "download_id"
         const val EXTRA_URL = "url"

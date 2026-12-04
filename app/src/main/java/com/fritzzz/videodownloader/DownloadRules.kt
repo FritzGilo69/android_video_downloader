@@ -23,6 +23,33 @@ object DownloadRules {
         return candidate.takeIf(::isHttpUrl)
     }
 
+
+    private val trackingParameters = setOf(
+        "fbclid", "gclid", "dclid", "msclkid", "mc_cid", "mc_eid",
+        "igshid", "ref_src", "ref_url", "vero_id", "vero_conv"
+    )
+
+    /** Extracts a URL from shared text and removes common analytics-only query parameters. */
+    fun normalizeHttpUrl(value: String): String {
+        val candidate = extractHttpUrl(value) ?: value.trim()
+        if (!isHttpUrl(candidate)) return candidate
+        val uri = runCatching { URI(candidate) }.getOrNull() ?: return candidate
+        val kept = uri.rawQuery.orEmpty().split('&')
+            .filter(String::isNotBlank)
+            .filterNot { part ->
+                val key = part.substringBefore('=')
+                val decoded = runCatching {
+                    java.net.URLDecoder.decode(key, Charsets.UTF_8.name())
+                }.getOrDefault(key).lowercase()
+                decoded.startsWith("utm_") || decoded in trackingParameters
+            }
+        return buildString {
+            append(uri.scheme).append("://").append(uri.rawAuthority).append(uri.rawPath.orEmpty())
+            if (kept.isNotEmpty()) append('?').append(kept.joinToString("&"))
+            uri.rawFragment?.let { append('#').append(it) }
+        }
+    }
+
     fun parseTrimRange(start: String, end: String): TrimRange? {
         val hasStart = start.isNotBlank()
         val hasEnd = end.isNotBlank()

@@ -69,7 +69,7 @@ interface DownloadDao {
     @Query("UPDATE downloads SET status = 'QUEUED', progress = 0, speed = '', etaSeconds = 0, errorMessage = '', updatedAt = :updatedAt WHERE status = 'RUNNING'")
     suspend fun markInterrupted(updatedAt: Long): Int
 
-    @Query("UPDATE downloads SET status = 'CANCELLED', speed = '', etaSeconds = 0, updatedAt = :updatedAt WHERE id = :id AND status = 'QUEUED'")
+    @Query("UPDATE downloads SET status = 'CANCELLED', speed = '', etaSeconds = 0, updatedAt = :updatedAt WHERE id = :id AND status IN ('QUEUED','PAUSED')")
     suspend fun cancelQueued(id: String, updatedAt: Long): Int
 
     @Query("UPDATE downloads SET status = 'PAUSED', speed = '', etaSeconds = 0, updatedAt = :updatedAt WHERE id = :id AND status = 'QUEUED'")

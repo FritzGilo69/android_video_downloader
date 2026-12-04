@@ -274,12 +274,12 @@ class DownloadService : Service() {
                     val result = when {
                         exceededServiceLimit -> "Failed: Android 15 foreground-service time limit reached"
                         wasCancelled -> "Cancelled"
-                        else -> "Failed: ${e.message ?: "unknown error"}"
+                        else -> "Failed: ${DownloadRules.safeErrorMessage(e.message)}"
                     }
                     val message = when {
                         exceededServiceLimit -> "Download stopped: Android foreground-service time limit reached."
                         wasCancelled -> "Download cancelled."
-                        else -> "Download failed: ${e.message ?: "Unknown error"}"
+                        else -> "Download failed: ${DownloadRules.safeErrorMessage(e.message)}"
                     }
                     runCatching { DownloadHistory.add(this@DownloadService, url, result) }
                     getSystemService(NotificationManager::class.java).notify(

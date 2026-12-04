@@ -32,7 +32,6 @@ class DownloadService : Service() {
     private val queueMutex = Mutex()
     @Volatile private var processId: String? = null
     @Volatile private var cancelledProcessId: String? = null
-    @Volatile private var pausedProcessId: String? = null
     private val pausedDownloadIds = java.util.Collections.synchronizedSet(mutableSetOf<String>())
     @Volatile private var currentUrl: String? = null
     @Volatile private var currentDownloadId: String? = null
@@ -54,7 +53,6 @@ class DownloadService : Service() {
                 val activeProcess = synchronized(this@DownloadService) {
                     if (currentDownloadId == requestedId) {
                         pausedDownloadIds.add(requestedId)
-                        pausedProcessId = processId
                         processId
                     } else null
                 }
@@ -404,7 +402,6 @@ class DownloadService : Service() {
                     cancelledDownloadIds.remove(downloadId)
                     pausedDownloadIds.remove(downloadId)
                     cancelledProcessId = null
-                    pausedProcessId = null
                     timedOutProcessId = null
                     // Keep yt-dlp partial files after failures/cancellation so Retry can continue.
                     if (completedSuccessfully) runCatching { temporaryFolder?.deleteRecursively() }
@@ -500,6 +497,19 @@ class DownloadService : Service() {
                 cancelIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
+            if (downloadId != null) {
+                val pauseIntent = Intent(this, DownloadService::class.java).apply {
+                    action = ACTION_PAUSE_DOWNLOAD
+                    putExtra(EXTRA_DOWNLOAD_ID, downloadId)
+                }
+                val pausePendingIntent = PendingIntent.getService(
+                    this,
+                    downloadId.hashCode() xor 0x13579,
+                    pauseIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                builder.addAction(android.R.drawable.ic_media_pause, "Pause", pausePendingIntent)
+            }
             builder.addAction(android.R.drawable.ic_menu_close_clear_cancel, "Cancel", cancelPendingIntent)
         }
         return builder.build()

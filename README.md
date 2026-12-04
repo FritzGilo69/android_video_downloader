@@ -22,6 +22,7 @@ A stage is not considered complete until its Android build/test gate has passed.
 - Share HTTP/HTTPS links from other apps or paste them into Home.
 - Detect source formats using yt-dlp.
 - Choose available source video/audio formats and optionally extract audio.
+- Optionally save manual and automatic subtitles with configurable language selectors (for example `en.*` or `en,es`).
 - Opt in to playlist downloads.
 - Trim a clip by start/end seconds.
 - Save through Android's storage APIs and select a custom destination.

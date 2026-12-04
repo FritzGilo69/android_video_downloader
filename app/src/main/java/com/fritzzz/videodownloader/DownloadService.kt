@@ -67,9 +67,13 @@ class DownloadService : Service() {
             val requestedId = intent.getStringExtra(EXTRA_DOWNLOAD_ID) ?: return START_NOT_STICKY
             scope.launch {
                 val dao = DownloadDatabase.get(this@DownloadService).downloads()
+                val priorStatus = dao.getById(requestedId)?.status
                 val queued = dao.cancelQueued(requestedId, System.currentTimeMillis())
                 if (queued > 0) {
-                    cancelledDownloadIds.add(requestedId)
+                    // Only a QUEUED row has a waiting coroutine that needs this in-memory signal.
+                    // A fully PAUSED row has no worker; leave no stale cancellation flag that
+                    // could accidentally cancel a later retry using the same durable ID.
+                    if (priorStatus == "QUEUED") cancelledDownloadIds.add(requestedId)
                     return@launch
                 }
                 if (dao.getById(requestedId)?.status == "RUNNING") cancelledDownloadIds.add(requestedId)

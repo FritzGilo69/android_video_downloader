@@ -69,7 +69,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun recoverQueuedDownloads() {
-        if (recoveryStarted) return
         if (!beginRecovery()) return
         lifecycleScope.launch {
             var completed = false
@@ -96,10 +95,8 @@ class MainActivity : ComponentActivity() {
                     putExtra(DownloadService.EXTRA_INCLUDE_SUBTITLES, item.includeSubtitles)
                     putExtra(DownloadService.EXTRA_SUBTITLE_LANGUAGES, item.subtitleLanguages)
                 }
-                runCatching {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(serviceIntent)
-                    else startService(serviceIntent)
-                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(serviceIntent)
+                else startService(serviceIntent)
             }
             completed = true
             } finally {

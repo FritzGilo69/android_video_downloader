@@ -72,6 +72,21 @@ class DownloadRulesTest {
         assertTrue(runCatching { DownloadRules.audioFormatSelector("", true) }.exceptionOrNull() is IllegalArgumentException)
     }
 
+    @Test fun subtitleLanguageSelectorsAreNormalizedAndDeduplicated() {
+        assertEquals("en.*,es", DownloadRules.normalizeSubtitleLanguages(" en.* , es, en.* "))
+        assertTrue(runCatching { DownloadRules.normalizeSubtitleLanguages("--exec, en") }.isFailure)
+        assertTrue(runCatching { DownloadRules.normalizeSubtitleLanguages("en;--exec") }.isFailure)
+        assertTrue(runCatching { DownloadRules.normalizeSubtitleLanguages("") }.isFailure)
+    }
+
+    @Test fun subtitleFilesArePublishableButOtherSidecarsAreNot() {
+        assertTrue(DownloadRules.isPublishableMediaFileName("movie.en.srt"))
+        assertTrue(DownloadRules.isPublishableMediaFileName("movie.es.vtt"))
+        assertTrue(DownloadRules.isPublishableMediaFileName("movie.ass"))
+        assertFalse(DownloadRules.isPublishableMediaFileName("movie.en.srt.part"))
+        assertFalse(DownloadRules.isPublishableMediaFileName("movie.info.json"))
+    }
+
     @Test fun onlySupportedMediaFilesArePublishable() {
         assertTrue(DownloadRules.isPublishableMediaFileName("movie.mp4"))
         assertTrue(DownloadRules.isPublishableMediaFileName("track.MP3"))

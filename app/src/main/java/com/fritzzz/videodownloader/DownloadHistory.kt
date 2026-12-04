@@ -13,7 +13,7 @@ object DownloadHistory {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val items = runCatching { JSONArray(prefs.getString(KEY, "[]")) }.getOrElse { JSONArray() }
         val entry = JSONObject()
-            .put("url", url)
+            .put("url", DownloadRules.safeHistoryUrl(url))
             .put("status", status)
             .put("time", System.currentTimeMillis())
         val updated = JSONArray()

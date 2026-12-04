@@ -35,7 +35,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import com.yausername.youtubedl_android.YoutubeDL
 import com.fritzzz.videodownloader.ui.theme.VidSaveTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -127,26 +126,41 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class FormatChoice(
-    val id: String,
-    val label: String,
-    val height: Int,
-    val hasVideo: Boolean,
-    val hasAudio: Boolean,
-    val extension: String,
-    val codecs: String,
-    val fps: Int,
-    val sizeLabel: String
-)
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val playlistViewModel: PlaylistPreviewViewModel = viewModel()
+    val inspectionViewModel: MediaInspectionViewModel = viewModel()
+    val inspectionState by inspectionViewModel.state.collectAsState()
     val playlistState by playlistViewModel.state.collectAsState()
     val playlistPreview = playlistState.preview
     val previewingPlaylist = playlistState.isLoading
+
+    LaunchedEffect(inspectionState.sourceUrl, inspectionState.result, inspectionState.error, inspectionState.isLoading) {
+        if (inspectionState.sourceUrl.isNotBlank() && inspectionState.sourceUrl == url) {
+            detecting = inspectionState.isLoading
+            inspectionState.result?.let { result ->
+                title = result.title
+                thumbnailUrl = result.thumbnailUrl
+                channelName = result.uploader
+                mediaDuration = result.durationSeconds
+                formats = result.formats
+                recommendedFormat = result.recommendedFormat
+                selectedFormat = result.selectedFormat
+                liveStreamDetected = result.isLive
+                newPipeFallbackUsed = result.usedNewPipeFallback
+                status = when {
+                    result.isLive -> "Live stream detected. Download will capture from the current point and continue until the stream ends."
+                    result.usedNewPipeFallback -> "NewPipe recovered source metadata; download will use yt-dlp automatic format selection."
+                    result.formats.isEmpty() -> "The source returned no selectable formats."
+                    else -> "Engine ready (${result.engineStatus}). Found ${result.formats.size} formats."
+                }
+                if (result.formats.isNotEmpty()) showFormatPicker = true
+            }
+            inspectionState.error?.let { status = it }
+        }
+    }
     val preferences = remember { context.getSharedPreferences("vidsave_preferences", android.content.Context.MODE_PRIVATE) }
     var url by remember(sharedUrl) { mutableStateOf(sharedUrl) }
     var audio by remember { mutableStateOf(false) }
@@ -329,77 +343,8 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                                     url = normalized
                                     onUrlChange(normalized)
                                     status = "Inspecting source formats…"
-                                    scope.launch {
-                                        try {
-                                            val engineStatus = withContext(Dispatchers.IO) { YtDlpEngine.ensureReady(context) }
-                                            status = "Engine ready ($engineStatus). Inspecting source formats…"
-                                            val info = withContext(Dispatchers.IO) { YoutubeDL.getInstance().getInfo(normalized) }
-                                            title = info.title.orEmpty()
-                                            thumbnailUrl = info.thumbnail?.takeIf { it.startsWith("https://") }
-                                            channelName = info.uploader.orEmpty()
-                                            mediaDuration = info.duration
-                                            val manifestOnlyLive = MediaExtractionRules.isManifestOnlyLive(
-                                                info.duration,
-                                                info.formats.orEmpty().map { it.manifestUrl }
-                                            )
-                                            liveStreamDetected = manifestOnlyLive
-                                            formats = if (manifestOnlyLive) emptyList() else info.formats.orEmpty().mapNotNull { f ->
-                                                val id = f.formatId ?: return@mapNotNull null
-                                                val video = !f.vcodec.isNullOrBlank() && f.vcodec != "none"
-                                                val sound = !f.acodec.isNullOrBlank() && f.acodec != "none"
-                                                if (!video && !sound) return@mapNotNull null
-                                                val size = DownloadRules.formatFileSize(f.fileSize, f.fileSizeApproximate)
-                                                val kind = when { video && sound -> "Video + audio"; video -> "Video only"; else -> "Audio only" }
-                                                val resolution = if (f.height > 0) "${f.height}p" else f.formatNote ?: "audio"
-                                                val fps = if (f.fps > 0) " · ${f.fps} fps" else ""
-                                                val codecs = listOfNotNull(f.ext, f.vcodec?.takeUnless { it == "none" }, f.acodec?.takeUnless { it == "none" }).distinct().joinToString(" / ")
-                                                FormatChoice(id, "$resolution · $kind", f.height, video, sound, f.ext.orEmpty().uppercase(), codecs, f.fps, size)
-                                            }.distinctBy { it.id }.sortedWith(compareByDescending<FormatChoice> { it.height }.thenByDescending { it.hasAudio })
-                                            if (manifestOnlyLive) {
-                                                selectedFormat = ""
-                                                recommendedFormat = ""
-                                                status = "Live stream detected. Download will capture from the current point and continue until the stream ends."
-                                            }
-                                            else if (formats.isEmpty()) status = "The source returned no selectable formats."
-                                            else {
-                                                recommendedFormat = formats.firstOrNull { it.hasVideo && it.hasAudio }?.id
-                                                    ?: formats.filter { it.hasVideo }.maxByOrNull { it.height }?.id.orEmpty()
-                                                val preferredHeight = when (preferences.getString("default_quality", "Best")) {
-                                                    "1080p" -> 1080
-                                                    "720p" -> 720
-                                                    "480p" -> 480
-                                                    else -> 0
-                                                }
-                                                val preferred = if (preferredHeight > 0) formats.filter { it.hasVideo }
-                                                    .minByOrNull { kotlin.math.abs(it.height - preferredHeight) }?.id else null
-                                                selectedFormat = preferred ?: recommendedFormat.ifBlank { formats.first().id }
-                                                status = "Found ${formats.size} formats."
-                                                showFormatPicker = true
-                                            }
-                                        } catch (e: Exception) {
-                                            val fallback = runCatching {
-                                                withContext(Dispatchers.IO) { NewPipeMetadataFallback.inspect(normalized) }
-                                            }.getOrNull()
-                                            if (fallback != null) {
-                                                newPipeFallbackUsed = true
-                                                title = fallback.title
-                                                thumbnailUrl = fallback.thumbnailUrl
-                                                channelName = fallback.uploader
-                                                mediaDuration = fallback.durationSeconds
-                                                formats = emptyList()
-                                                selectedFormat = ""
-                                                recommendedFormat = ""
-                                                liveStreamDetected = fallback.isLive
-                                                status = if (fallback.isLive) {
-                                                    "yt-dlp inspection failed; NewPipe identified a live manifest. Download will retry through yt-dlp from the current point."
-                                                } else {
-                                                    "NewPipe recovered source metadata, but could not provide yt-dlp format IDs. Download will retry with yt-dlp's automatic format selection."
-                                                }
-                                            } else {
-                                                status = "Could not inspect this link with yt-dlp or NewPipe: ${DownloadRules.safeErrorMessage(e.message ?: "unsupported source")}"
-                                            }
-                                        } finally { detecting = false }
-                                    }
+                                    inspectionViewModel.inspect(context.applicationContext, normalized)
+
                                 },
                                 modifier = Modifier.weight(1f)
                             ) {

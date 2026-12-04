@@ -641,6 +641,23 @@ private fun VidSaveApp(sharedUrl: String, onUrlChange: (String) -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+private fun retryDownload(context: android.content.Context, item: DownloadEntity) {
+    val intent = Intent(context, DownloadService::class.java).apply {
+        putExtra(DownloadService.EXTRA_URL, item.url)
+        putExtra(DownloadService.EXTRA_AUDIO, item.audio)
+        putExtra(DownloadService.EXTRA_FORMAT_ID, item.formatId)
+        putExtra(DownloadService.EXTRA_FORMAT_HAS_AUDIO, item.formatHasAudio)
+        putExtra(DownloadService.EXTRA_AUDIO_FORMAT, item.audioFormat)
+        putExtra(DownloadService.EXTRA_AUDIO_QUALITY, item.audioQuality)
+        putExtra(DownloadService.EXTRA_PLAYLIST, item.includePlaylist)
+        putExtra(DownloadService.EXTRA_TRIM_START, item.trimStart)
+        putExtra(DownloadService.EXTRA_TRIM_END, item.trimEnd)
+        putExtra(DownloadService.EXTRA_INCLUDE_SUBTITLES, item.includeSubtitles)
+        putExtra(DownloadService.EXTRA_SUBTITLE_LANGUAGES, item.subtitleLanguages)
+    }
+    androidx.core.content.ContextCompat.startForegroundService(context, intent)
+}
+
 private fun DownloadsPage(modifier: Modifier = Modifier, onOpenLibrary: () -> Unit = {}) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val dao = remember { DownloadDatabase.get(context).downloads() }
@@ -719,6 +736,11 @@ private fun DownloadsPage(modifier: Modifier = Modifier, onOpenLibrary: () -> Un
                             }
                         } else if (item.status == "FAILED" && item.errorMessage.isNotBlank()) {
                             Text(item.errorMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        } else if (item.status == "FAILED" || item.status == "CANCELLED") {
+                            if (item.errorMessage.isNotBlank()) Text(item.errorMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                OutlinedButton(onClick = { retryDownload(context, item) }) { Text("Retry") }
+                            }
                         } else if (item.status == "COMPLETED") {
                             Text("Saved successfully", style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)

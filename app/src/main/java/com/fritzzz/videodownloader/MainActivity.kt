@@ -877,9 +877,6 @@ private fun SettingsPage(modifier: Modifier = Modifier) {
             destination = videoDestination,
             onChoose = { pickingAudio = false; picker.launch(null) },
             onRestore = {
-                DownloadDestination.get(context, false)?.let { uri ->
-                    runCatching { context.contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
-                }
                 DownloadDestination.clear(context, false)
                 videoDestination = "Downloads/VideoDownloader/Video"
                 message = "Video destination restored."
@@ -891,9 +888,6 @@ private fun SettingsPage(modifier: Modifier = Modifier) {
             destination = audioDestination,
             onChoose = { pickingAudio = true; picker.launch(null) },
             onRestore = {
-                DownloadDestination.get(context, true)?.let { uri ->
-                    runCatching { context.contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
-                }
                 DownloadDestination.clear(context, true)
                 audioDestination = "Downloads/VideoDownloader/Audio"
                 message = "Audio destination restored."

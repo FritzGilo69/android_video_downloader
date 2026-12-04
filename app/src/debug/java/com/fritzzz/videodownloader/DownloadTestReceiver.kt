@@ -27,6 +27,7 @@ class DownloadTestReceiver : BroadcastReceiver() {
                     putExtra(DownloadService.EXTRA_AUDIO, false)
                     putExtra(DownloadService.EXTRA_PLAYLIST, false)
                     putExtra(DownloadService.EXTRA_FORMAT_HAS_AUDIO, false)
+                    putExtra(DownloadService.EXTRA_TEST_LIMIT_RATE, true)
                 }
                 ContextCompat.startForegroundService(context, serviceIntent)
             }

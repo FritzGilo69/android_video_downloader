@@ -1119,6 +1119,7 @@ private fun SettingsPage(modifier: Modifier = Modifier) {
     var defaultQuality by remember { mutableStateOf(prefs.getString("default_quality", "Best") ?: "Best") }
     var audioFormat by remember { mutableStateOf(prefs.getString("audio_format", "mp3") ?: "mp3") }
     var audioBitrate by remember { mutableStateOf(prefs.getString("audio_bitrate", "192K") ?: "192K") }
+    var maxConcurrentDownloads by remember { mutableIntStateOf(prefs.getInt("max_concurrent_downloads", 2).coerceIn(1, 3)) }
     var videoDestination by remember { mutableStateOf(if (DownloadDestination.get(context, false) == null) "Downloads/VideoDownloader/Video" else "Custom video folder") }
     var audioDestination by remember { mutableStateOf(if (DownloadDestination.get(context, true) == null) "Downloads/VideoDownloader/Audio" else "Custom audio folder") }
     var message by remember { mutableStateOf("") }
@@ -1154,6 +1155,21 @@ private fun SettingsPage(modifier: Modifier = Modifier) {
                     FilterChip(selected = defaultQuality == value, onClick = { defaultQuality = value; savePreference("default_quality", value) }, label = { Text(value) })
                 }
             }
+            Text("Simultaneous downloads", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                listOf(1, 2, 3).forEachIndexed { index, value ->
+                    SegmentedButton(
+                        selected = maxConcurrentDownloads == value,
+                        onClick = {
+                            maxConcurrentDownloads = value
+                            prefs.edit().putInt("max_concurrent_downloads", value).apply()
+                        },
+                        shape = SegmentedButtonDefaults.itemShape(index, 3)
+                    ) { Text(value.toString()) }
+                }
+            }
+            Text("The queue starts downloads in order and respects this limit. You can change it while downloads are running.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("Audio format", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 listOf("mp3", "m4a", "opus").forEach { value ->

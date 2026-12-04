@@ -50,8 +50,8 @@ class MainActivity : ComponentActivity() {
         incoming = readIncoming(intent)
     }
     private fun readIncoming(i: Intent?): String = when (i?.action) {
-        Intent.ACTION_SEND -> i.getStringExtra(Intent.EXTRA_TEXT)?.let { DownloadRules.extractHttpUrl(it) ?: it }.orEmpty()
-        Intent.ACTION_VIEW -> i.dataString.orEmpty()
+        Intent.ACTION_SEND -> i.getStringExtra(Intent.EXTRA_TEXT)?.let { DownloadRules.normalizeHttpUrl(it) }.orEmpty()
+        Intent.ACTION_VIEW -> i.dataString?.let { DownloadRules.normalizeHttpUrl(it) }.orEmpty()
         else -> ""
     }
 }

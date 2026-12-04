@@ -9,6 +9,7 @@ coroutines = "1.9.0"
 ytDlp = "0.18.1"
 junit = "4.13.2"
 coil = "2.7.0"
+room = "2.6.1"
 
 [libraries]
 androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
@@ -25,8 +26,12 @@ youtubedl-ffmpeg = { module = "io.github.junkfood02.youtubedl-android:ffmpeg", v
 junit = { module = "junit:junit", version.ref = "junit" }
 androidx-compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 coil-compose = { module = "io.coil-kt:coil-compose", version.ref = "coil" }
+androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
+androidx-room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
+androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kotlin-kapt = { id = "org.jetbrains.kotlin.kapt", version.ref = "kotlin" }

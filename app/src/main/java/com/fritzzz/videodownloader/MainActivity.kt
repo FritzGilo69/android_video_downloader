@@ -835,6 +835,7 @@ private fun LibraryPage(modifier: Modifier = Modifier) {
     var message by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
     var sort by remember { mutableStateOf("Newest") }
+    var selectedUris by remember { mutableStateOf<Set<String>>(emptySet()) }
     var loading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -934,6 +935,7 @@ private fun LibraryPage(modifier: Modifier = Modifier) {
         "Type" -> filtered.sortedWith(compareBy<LibraryMedia> { if (it.isAudio) 1 else 0 }.thenBy { it.name.lowercase() })
         else -> filtered.sortedByDescending { it.modifiedAt }
     }
+    val selectedItems = media.filter { it.uri.toString() in selectedUris }
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())
         .padding(horizontal = 20.dp, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         PageHeading("Library", "Browse and manage downloaded media on this device.")
@@ -954,6 +956,37 @@ private fun LibraryPage(modifier: Modifier = Modifier) {
         }
         OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
             singleLine = true, placeholder = { Text("Search downloaded files") })
+        if (selectedItems.isNotEmpty()) {
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("${selectedItems.size} selected", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(modifier = Modifier.weight(1f), onClick = {
+                            val uris = ArrayList<android.net.Uri>(selectedItems.map { it.uri })
+                            val share = Intent(Intent.ACTION_SEND_MULTIPLE).setType("*/*")
+                                .putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            runCatching { context.startActivity(Intent.createChooser(share, "Share media")) }
+                                .onFailure { message = "Could not share the selected files." }
+                        }) { Icon(Icons.Default.Share, null); Spacer(Modifier.width(5.dp)); Text("Share") }
+                        OutlinedButton(modifier = Modifier.weight(1f), onClick = {
+                            scope.launch {
+                                val results = withContext(Dispatchers.IO) {
+                                    selectedItems.count { item -> runCatching {
+                                        if (item.fromSaf) android.provider.DocumentsContract.deleteDocument(context.contentResolver, item.uri)
+                                        else context.contentResolver.delete(item.uri, null, null) > 0
+                                    }.getOrDefault(false) }
+                                }
+                                selectedUris = emptySet()
+                                message = "Deleted $results of ${selectedItems.size} selected files."
+                                runCatching { refresh() }.onFailure { message += " Library refresh failed." ; loading = false }
+                            }
+                        }) { Icon(Icons.Default.Delete, null); Spacer(Modifier.width(5.dp)); Text("Delete") }
+                        TextButton(onClick = { selectedUris = emptySet() }) { Text("Clear") }
+                    }
+                }
+            }
+        }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Sort by", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.weight(1f))
@@ -984,6 +1017,13 @@ private fun LibraryPage(modifier: Modifier = Modifier) {
                     visible.forEachIndexed { index, item ->
                         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Checkbox(
+                                checked = item.uri.toString() in selectedUris,
+                                onCheckedChange = { checked ->
+                                    selectedUris = if (checked) selectedUris + item.uri.toString()
+                                        else selectedUris - item.uri.toString()
+                                }
+                            )
                             Surface(
                                 modifier = Modifier.size(44.dp),
                                 shape = MaterialTheme.shapes.medium,

@@ -10,6 +10,10 @@ object DownloadDestination {
     private const val KEY_VIDEO_TREE_URI = "video_tree_uri"
     private const val KEY_AUDIO_TREE_URI = "audio_tree_uri"
 
+    fun defaultFolderName(audio: Boolean): String = if (audio) "Audio" else "Video"
+
+    fun defaultRelativePath(audio: Boolean): String = "Download/VideoDownloader/${defaultFolderName(audio)}"
+
     fun get(context: Context, audio: Boolean): Uri? {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val key = if (audio) KEY_AUDIO_TREE_URI else KEY_VIDEO_TREE_URI

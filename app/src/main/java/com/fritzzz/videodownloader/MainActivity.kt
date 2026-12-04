@@ -172,59 +172,20 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                 Modifier.fillMaxSize()
                     .padding(padding)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.extraLarge,
-                    color = MaterialTheme.colorScheme.primaryContainer
+                Column(
+                    Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 19.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        Surface(
-                            modifier = Modifier.size(54.dp),
-                            shape = MaterialTheme.shapes.large,
-                            color = MaterialTheme.colorScheme.primary
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.Download, contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(28.dp))
-                            }
-                        }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text("Your media, your way", style = MaterialTheme.typography.headlineSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer)
-                            Text("Save video or extract audio from a link. Choose the quality and destination before downloading.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f))
-                        }
-                    }
-                }
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    listOf("VIDEO" to Icons.Default.VideoLibrary, "AUDIO" to Icons.Default.Download, "PLAYLISTS" to Icons.Default.History)
-                        .forEach { (label, icon) ->
-                            Surface(
-                                modifier = Modifier.weight(1f),
-                                shape = MaterialTheme.shapes.medium,
-                                color = MaterialTheme.colorScheme.surface
-                            ) {
-                                Row(Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
-                                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.secondary,
-                                        modifier = Modifier.size(15.dp))
-                                    Spacer(Modifier.width(5.dp))
-                                    Text(label, style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurface)
-                                }
-                            }
-                        }
+                    Text("CREATE", style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary)
+                    Text("Save what matters.", style = MaterialTheme.typography.headlineLarge,
+                        color = MaterialTheme.colorScheme.onBackground)
+                    Text("Paste a media link, choose your output, and keep it organized.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
 
                 Card(
@@ -238,7 +199,10 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Default.Link, null, tint = MaterialTheme.colorScheme.primary)
-                            Text("SOURCE LINK", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("01  /  SOURCE", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                                Text("Where should we get your media?", style = MaterialTheme.typography.titleMedium)
+                            }
                         }
                         clipboardSuggestion?.let { copiedUrl ->
                             AssistChip(
@@ -357,7 +321,7 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                     shape = MaterialTheme.shapes.extraLarge
                 ) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-                        Text("DOWNLOAD SETTINGS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("02  /  OUTPUT", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                         Text("Save as", style = MaterialTheme.typography.titleMedium)
                         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                             FilterChip(
@@ -447,7 +411,7 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                     shape = MaterialTheme.shapes.extraLarge
                 ) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("TRIM CLIP  ·  OPTIONAL", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("03  /  EDIT CLIP  ·  OPTIONAL", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                         Text("Keep only the part you need", style = MaterialTheme.typography.titleSmall)
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             OutlinedTextField(value = trimStart, onValueChange = { trimStart = it.filter(Char::isDigit) }, modifier = Modifier.weight(1f), label = { Text("Start · sec") }, singleLine = true)
@@ -463,8 +427,8 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                     shape = MaterialTheme.shapes.extraLarge
                 ) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(if (audio) "AUDIO DESTINATION" else "VIDEO DESTINATION",
-                            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (audio) "04  /  AUDIO DESTINATION" else "04  /  VIDEO DESTINATION",
+                            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                         Text(destinationLabel, style = MaterialTheme.typography.bodyMedium,
                             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -518,11 +482,11 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                     },
                     modifier = Modifier.fillMaxWidth().height(56.dp),
                     enabled = DownloadRules.isHttpUrl(url),
-                    shape = MaterialTheme.shapes.large
+                    shape = MaterialTheme.shapes.extraLarge
                 ) {
                     Icon(Icons.Default.Download, null)
                     Spacer(Modifier.width(9.dp))
-                    Text("Start download", style = MaterialTheme.typography.titleMedium)
+                    Text("Download now", style = MaterialTheme.typography.titleMedium)
                 }
 
                 Card(

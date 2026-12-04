@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.yausername.youtubedl_android.YoutubeDL
 import com.fritzzz.videodownloader.ui.theme.VidSaveTheme
 import kotlinx.coroutines.Dispatchers
@@ -61,7 +62,11 @@ private data class FormatChoice(
     val label: String,
     val height: Int,
     val hasVideo: Boolean,
-    val hasAudio: Boolean
+    val hasAudio: Boolean,
+    val extension: String,
+    val codecs: String,
+    val fps: Int,
+    val sizeLabel: String
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -76,6 +81,11 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
     var title by remember { mutableStateOf("") }
     var formats by remember { mutableStateOf<List<FormatChoice>>(emptyList()) }
     var selectedFormat by remember { mutableStateOf("") }
+    var recommendedFormat by remember { mutableStateOf("") }
+    var formatTab by remember { mutableIntStateOf(0) }
+    var thumbnailUrl by remember { mutableStateOf<String?>(null) }
+    var channelName by remember { mutableStateOf("") }
+    var mediaDuration by remember { mutableIntStateOf(0) }
     var showFormatPicker by remember { mutableStateOf(false) }
     var detecting by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
@@ -176,6 +186,9 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                                     formats = emptyList()
                                     selectedFormat = ""
                                     title = ""
+                                    thumbnailUrl = null
+                                    channelName = ""
+                                    mediaDuration = 0
                                 },
                                 label = { Text("Paste copied link?") },
                                 leadingIcon = { Icon(Icons.Default.ContentPaste, contentDescription = null) }
@@ -183,7 +196,7 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                         }
                         OutlinedTextField(
                             value = url,
-                            onValueChange = { url = it; onUrlChange(it); formats = emptyList(); selectedFormat = ""; title = "" },
+                            onValueChange = { url = it; onUrlChange(it); formats = emptyList(); selectedFormat = ""; title = ""; thumbnailUrl = null; channelName = ""; mediaDuration = 0 },
                             modifier = Modifier.fillMaxWidth(),
                             placeholder = { Text("Paste a video or audio URL") },
                             minLines = 2,
@@ -194,7 +207,7 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                                 onClick = {
                                     clipboard.getText()?.text?.let {
                                         val value = DownloadRules.extractHttpUrl(it) ?: it.trim()
-                                        url = value; onUrlChange(value); clipboardSuggestion = null; formats = emptyList(); selectedFormat = ""; title = ""
+                                        url = value; onUrlChange(value); clipboardSuggestion = null; formats = emptyList(); selectedFormat = ""; title = ""; thumbnailUrl = null; channelName = ""; mediaDuration = 0
                                     }
                                 },
                                 modifier = Modifier.weight(1f)
@@ -215,6 +228,9 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                                         try {
                                             val info = withContext(Dispatchers.IO) { YoutubeDL.getInstance().getInfo(normalized) }
                                             title = info.title.orEmpty()
+                                            thumbnailUrl = info.thumbnail?.takeIf { it.startsWith("https://") }
+                                            channelName = info.uploader.orEmpty()
+                                            mediaDuration = info.duration
                                             formats = info.formats.orEmpty().mapNotNull { f ->
                                                 val id = f.formatId ?: return@mapNotNull null
                                                 val video = !f.vcodec.isNullOrBlank() && f.vcodec != "none"
@@ -227,11 +243,13 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                                                 val resolution = if (f.height > 0) "${f.height}p" else f.formatNote ?: "audio"
                                                 val fps = if (f.fps > 0) " · ${f.fps} fps" else ""
                                                 val codecs = listOfNotNull(f.ext, f.vcodec?.takeUnless { it == "none" }, f.acodec?.takeUnless { it == "none" }).distinct().joinToString(" / ")
-                                                FormatChoice(id, "$resolution · $kind · $codecs$fps · $size", f.height, video, sound)
+                                                FormatChoice(id, "$resolution · $kind", f.height, video, sound, f.ext.orEmpty().uppercase(), codecs, f.fps, size)
                                             }.distinctBy { it.id }.sortedWith(compareByDescending<FormatChoice> { it.height }.thenByDescending { it.hasAudio })
                                             if (formats.isEmpty()) status = "The source returned no selectable formats."
                                             else {
-                                                selectedFormat = formats.firstOrNull { it.hasVideo && it.hasAudio }?.id ?: formats.first().id
+                                                recommendedFormat = formats.firstOrNull { it.hasVideo && it.hasAudio }?.id
+                                                    ?: formats.filter { it.hasVideo }.maxByOrNull { it.height }?.id.orEmpty()
+                                                selectedFormat = recommendedFormat.ifBlank { formats.first().id }
                                                 status = "Found ${formats.size} formats."
                                                 showFormatPicker = true
                                             }
@@ -253,9 +271,13 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                     ) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("SOURCE DETECTED", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
-                            Text(title, style = MaterialTheme.typography.titleSmall)
+                        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (thumbnailUrl != null) AsyncImage(model = thumbnailUrl, contentDescription = "Video thumbnail", modifier = Modifier.size(width = 112.dp, height = 72.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("SOURCE DETECTED", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                                Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2)
+                                if (channelName.isNotBlank() || mediaDuration > 0) Text(listOf(channelName.takeIf { it.isNotBlank() }, mediaDuration.takeIf { it > 0 }?.let(::formatMediaDuration)).filterNotNull().joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
                 }
@@ -441,23 +463,45 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
         }
 
     if (showFormatPicker) {
-        AlertDialog(
-            onDismissRequest = { showFormatPicker = false },
-            title = { Text("Available source formats") },
-            text = {
-                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                    formats.filter { if (audio) it.hasAudio else it.hasVideo }.forEach { item ->
-                        TextButton(onClick = { selectedFormat = item.id; showFormatPicker = false }) {
-                            Column(Modifier.fillMaxWidth()) {
-                                Text(item.label, color = MaterialTheme.colorScheme.onSurface)
-                                Text("Format ID: ${item.id}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        ModalBottomSheet(onDismissRequest = { showFormatPicker = false }) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Choose your format", style = MaterialTheme.typography.headlineSmall)
+                Text(title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                TabRow(selectedTabIndex = formatTab) {
+                    Tab(selected = formatTab == 0, onClick = { formatTab = 0 }, text = { Text("Video") })
+                    Tab(selected = formatTab == 1, onClick = { formatTab = 1 }, text = { Text("Audio") })
+                }
+                val visibleFormats = formats.filter { if (formatTab == 0) it.hasVideo else it.hasAudio }
+                if (visibleFormats.isEmpty()) {
+                    EmptyState("No ${if (formatTab == 0) "video" else "audio"} formats", "This source did not expose a compatible stream.")
+                } else {
+                    Column(Modifier.heightIn(max = 430.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        visibleFormats.forEach { item ->
+                            val selected = selectedFormat == item.id
+                            Card(
+                                onClick = { selectedFormat = item.id; audio = formatTab == 1; showFormatPicker = false },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant),
+                                border = if (selected) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null
+                            ) {
+                                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                            Text(item.label, style = MaterialTheme.typography.titleSmall)
+                                            if (item.id == recommendedFormat) SuggestionChip(onClick = { selectedFormat = item.id; audio = formatTab == 1; showFormatPicker = false }, label = { Text("Recommended") })
+                                        }
+                                        Text(listOfNotNull(item.extension.takeIf { it.isNotBlank() }, item.codecs.takeIf { it.isNotBlank() }, item.fps.takeIf { it > 0 }?.let { "$it fps" }, item.sizeLabel).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(if (item.hasAudio) "Audio included" else if (item.hasVideo) "Video-only stream · audio will be merged" else "Audio stream", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    RadioButton(selected = selected, onClick = { selectedFormat = item.id; audio = formatTab == 1; showFormatPicker = false })
+                                }
                             }
                         }
                     }
                 }
-            },
-            confirmButton = { TextButton(onClick = { showFormatPicker = false }) { Text("Close") } }
-        )
+                TextButton(onClick = { showFormatPicker = false }, modifier = Modifier.align(Alignment.End)) { Text("Done") }
+            }
+        }
     }
 }
 

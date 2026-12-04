@@ -239,6 +239,8 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                                     status = "Inspecting source formats…"
                                     scope.launch {
                                         try {
+                                            val engineStatus = withContext(Dispatchers.IO) { YtDlpEngine.ensureReady(context) }
+                                            status = "Engine ready ($engineStatus). Inspecting source formats…"
                                             val info = withContext(Dispatchers.IO) { YoutubeDL.getInstance().getInfo(normalized) }
                                             title = info.title.orEmpty()
                                             thumbnailUrl = info.thumbnail?.takeIf { it.startsWith("https://") }

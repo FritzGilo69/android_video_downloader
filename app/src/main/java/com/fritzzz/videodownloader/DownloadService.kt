@@ -161,8 +161,8 @@ class DownloadService : Service() {
                         }
                     }
                     getSystemService(NotificationManager::class.java).notify(
-                        NOTIFICATION_ID,
-                        notification(if (cancelledProcessId == id) "Cancelling queued download…" else "Starting download…", 0, true)
+                        downloadNotificationId(downloadId),
+                        notification(if (cancelledProcessId == id) "Cancelling queued download…" else "Starting download…", 0, true, downloadId)
                     )
                     // History persistence must never bypass queue accounting/final cleanup.
                     runCatching { DownloadHistory.add(this@DownloadService, url, "Downloading") }
@@ -174,13 +174,13 @@ class DownloadService : Service() {
                     }
 
                     getSystemService(NotificationManager::class.java).notify(
-                        NOTIFICATION_ID,
-                        notification("Checking for yt-dlp updates…", 0, true)
+                        downloadNotificationId(downloadId),
+                        notification("Checking for yt-dlp updates…", 0, true, downloadId)
                     )
                     val engineVersion = YtDlpEngine.ensureReady(this@DownloadService)
                     getSystemService(NotificationManager::class.java).notify(
-                        NOTIFICATION_ID,
-                        notification("Engine ready ($engineVersion). Starting download…", 0, true)
+                        downloadNotificationId(downloadId),
+                        notification("Engine ready ($engineVersion). Starting download…", 0, true, downloadId)
                     )
 
                     val jobRoot = File(
@@ -236,8 +236,8 @@ class DownloadService : Service() {
                         scope.launch(Dispatchers.IO) { downloadDao.setProgress(downloadId, pct, speed.orEmpty(), eta, System.currentTimeMillis()) }
                         val etaText = if (eta > 0) " · ${eta}s left" else ""
                         getSystemService(NotificationManager::class.java).notify(
-                            NOTIFICATION_ID,
-                            notification("Downloading $pct%$etaText", pct, true)
+                            downloadNotificationId(downloadId),
+                            notification("Downloading $pct%$etaText", pct, true, downloadId)
                         )
                     }
                     if (cancelledProcessId == id) error("Download cancelled.")
@@ -356,8 +356,8 @@ class DownloadService : Service() {
                     runCatching { DownloadHistory.add(this@DownloadService, url, result) }
                     DownloadTransferStore.update(this@DownloadService, url, audio, if (wasCancelled) "Cancelled" else "Failed", 0, "", 0, false, (pendingDownloads - 1).coerceAtLeast(0))
                     getSystemService(NotificationManager::class.java).notify(
-                        NOTIFICATION_ID,
-                        notification(message, 0, false)
+                        downloadNotificationId(downloadId),
+                        notification(message, 0, false, downloadId)
                     )
                 } finally {
                     processId = null
@@ -435,7 +435,10 @@ class DownloadService : Service() {
         }
     }
 
-    private fun notification(message: String, progress: Int, ongoing: Boolean): Notification {
+    private fun downloadNotificationId(downloadId: String): Int =
+        5000 + (downloadId.hashCode() and 0x3fffffff)
+
+    private fun notification(message: String, progress: Int, ongoing: Boolean, downloadId: String? = null): Notification {
         val builder = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle("Video Downloader")
@@ -443,10 +446,17 @@ class DownloadService : Service() {
             .setProgress(100, progress, false)
             .setOngoing(ongoing)
         if (ongoing) {
-            val cancelIntent = Intent(this, DownloadService::class.java).setAction(ACTION_CANCEL_CURRENT)
+            val cancelIntent = Intent(this, DownloadService::class.java).apply {
+                if (downloadId == null) {
+                    action = ACTION_CANCEL_CURRENT
+                } else {
+                    action = ACTION_CANCEL_DOWNLOAD
+                    putExtra(EXTRA_DOWNLOAD_ID, downloadId)
+                }
+            }
             val cancelPendingIntent = PendingIntent.getService(
                 this,
-                4103,
+                downloadId?.hashCode() ?: 4103,
                 cancelIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )

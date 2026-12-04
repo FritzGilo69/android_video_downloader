@@ -7,7 +7,8 @@ data class TrimRange(val startSeconds: Long, val endSeconds: Long)
 object DownloadRules {
     private val mediaExtensions = setOf(
         "mp4", "m4v", "mkv", "webm", "mov", "avi", "flv", "3gp",
-        "mp3", "m4a", "aac", "opus", "ogg", "oga", "wav", "flac"
+        "mp3", "m4a", "aac", "opus", "ogg", "oga", "wav", "flac",
+        "srt", "vtt", "ass", "ssa", "lrc"
     )
 
     fun isHttpUrl(value: String): Boolean {
@@ -105,6 +106,15 @@ object DownloadRules {
     fun audioFormatSelector(formatId: String, selectedFormatHasAudio: Boolean): String {
         require(formatId.isNotBlank()) { "A source format ID is required." }
         return if (selectedFormatHasAudio) "$formatId/bestaudio/best" else "bestaudio/best"
+    }
+
+    /** Validates comma-separated yt-dlp subtitle language selectors without allowing option injection. */
+    fun normalizeSubtitleLanguages(value: String): String {
+        val languages = value.split(',').map(String::trim)
+        require(languages.isNotEmpty() && languages.all { it.matches(Regex("[A-Za-z0-9][A-Za-z0-9._*-]*")) }) {
+            "Subtitle languages must be comma-separated language codes."
+        }
+        return languages.distinct().joinToString(",")
     }
 
     fun isPublishableMediaFileName(fileName: String): Boolean {

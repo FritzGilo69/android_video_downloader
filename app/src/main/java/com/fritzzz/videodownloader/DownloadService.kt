@@ -34,6 +34,7 @@ class DownloadService : Service() {
     private val transferGate = Mutex()
     private var activeTransfers = 0
     private val processIds = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val scheduledDownloadIds = java.util.Collections.synchronizedSet(mutableSetOf<String>())
     private val activeUrls = java.util.concurrent.ConcurrentHashMap<String, String>()
     private val cancelledProcessIds = java.util.Collections.synchronizedSet(mutableSetOf<String>())
     private val pausedDownloadIds = java.util.Collections.synchronizedSet(mutableSetOf<String>())
@@ -64,7 +65,7 @@ class DownloadService : Service() {
                         }
                         if (activeProcess != null) {
                             runCatching { YoutubeDL.getInstance().destroyProcessById(activeProcess) }
-                        } else if (synchronized(this@DownloadService) { pendingDownloads == 0 }) {
+                        } else if (!scheduledDownloadIds.contains(requestedId)) {
                             // A RUNNING row with no worker belongs to a process that died.
                             dao.setStatus(requestedId, "PAUSED", System.currentTimeMillis())
                             pausedDownloadIds.remove(requestedId)
@@ -178,6 +179,7 @@ class DownloadService : Service() {
             createChannel()
             startForeground(NOTIFICATION_ID, notification("Added to download queue", 0, true))
         }
+        scheduledDownloadIds.add(downloadId)
         scope.launch {
             var hasSlot = false
             try {
@@ -232,6 +234,7 @@ class DownloadService : Service() {
                         )
                     }
                 }
+                scheduledDownloadIds.remove(downloadId)
                 val stopId = synchronized(this@DownloadService) {
                     pendingDownloads = (pendingDownloads - 1).coerceAtLeast(0)
                     if (pendingDownloads == 0) latestStartId else null
@@ -481,6 +484,7 @@ class DownloadService : Service() {
                         notification(message, 0, false, downloadId)
                     )
                 } finally {
+                    scheduledDownloadIds.remove(downloadId)
                     processIds.remove(downloadId)
                     activeUrls.remove(downloadId)
                     cancelledDownloadIds.remove(downloadId)

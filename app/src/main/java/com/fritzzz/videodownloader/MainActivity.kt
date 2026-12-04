@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Build
 import androidx.activity.ComponentActivity
+import androidx.lifecycle.lifecycleScope
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -56,10 +57,55 @@ class MainActivity : ComponentActivity() {
         setContent { VidSaveTheme { VidSaveApp(incoming) { incoming = it } } }
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1001)
-        } else if (Build.VERSION.SDK_INT <= 28 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+        }
+        if (Build.VERSION.SDK_INT <= 28 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), 1002)
+        } else {
+            recoverQueuedDownloads()
         }
     }
+
+    private fun recoverQueuedDownloads() {
+        if (recoveryStarted) return
+        recoveryStarted = true
+        lifecycleScope.launch {
+            val queued = withContext(Dispatchers.IO) {
+                val dao = DownloadDatabase.get(this@MainActivity).downloads()
+                // A RUNNING row cannot survive process death as an active transfer.
+                // QUEUED rows, however, are safe to replay from their persisted options.
+                dao.markInterrupted(System.currentTimeMillis())
+                dao.getQueued()
+            }
+            queued.forEach { item ->
+                val serviceIntent = Intent(this@MainActivity, DownloadService::class.java).apply {
+                    putExtra(DownloadService.EXTRA_DOWNLOAD_ID, item.id)
+                    putExtra(DownloadService.EXTRA_URL, item.url)
+                    putExtra(DownloadService.EXTRA_AUDIO, item.audio)
+                    putExtra(DownloadService.EXTRA_AUDIO_FORMAT, item.audioFormat)
+                    putExtra(DownloadService.EXTRA_AUDIO_QUALITY, item.audioQuality)
+                    putExtra(DownloadService.EXTRA_PLAYLIST, item.includePlaylist)
+                    putExtra(DownloadService.EXTRA_FORMAT_ID, item.formatId)
+                    putExtra(DownloadService.EXTRA_FORMAT_HAS_AUDIO, item.formatHasAudio)
+                    putExtra(DownloadService.EXTRA_TRIM_START, item.trimStart)
+                    putExtra(DownloadService.EXTRA_TRIM_END, item.trimEnd)
+                    putExtra(DownloadService.EXTRA_INCLUDE_SUBTITLES, item.includeSubtitles)
+                    putExtra(DownloadService.EXTRA_SUBTITLE_LANGUAGES, item.subtitleLanguages)
+                }
+                runCatching {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(serviceIntent)
+                    else startService(serviceIntent)
+                }
+            }
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 1002 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            recoverQueuedDownloads()
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -69,6 +115,10 @@ class MainActivity : ComponentActivity() {
         Intent.ACTION_SEND -> i.getStringExtra(Intent.EXTRA_TEXT)?.let { DownloadRules.normalizeHttpUrl(it) }.orEmpty()
         Intent.ACTION_VIEW -> i.dataString?.let { DownloadRules.normalizeHttpUrl(it) }.orEmpty()
         else -> ""
+    }
+
+    companion object {
+        @Volatile private var recoveryStarted = false
     }
 }
 

@@ -1,29 +1,48 @@
-# Video Downloader
+# VidSave
 
-Native Android downloader built with Kotlin, Jetpack Compose, yt-dlp and FFmpeg.
+VidSave is a native Android video and audio downloader built with Kotlin, Jetpack Compose, Material 3, yt-dlp and FFmpeg.
 
-- Share URLs from Android apps or paste links
-- Optional whole-playlist downloads (single-item downloads remain the default)
-- Choose a persistent destination folder through Android's Storage Access Framework
-- Select from the resolutions and stream formats actually offered by each source; available quality depends on the source
-- Audio-only MP3 extraction
-- Live format discovery: available resolution, codec, FPS and estimated size
-- User-selectable source formats, including video-only streams paired with audio
-- Start/end trimming via FFmpeg-backed yt-dlp sections
-- Serialized download queue and persistent recent-download history
-- Save into `Downloads/VideoDownloader` by default using MediaStore on Android 10+ and legacy file access on older Android versions, or choose a custom SAF folder
-- Foreground download notifications
-- Local-first processing
+> Only download content you own or have permission to download. You are responsible for complying with copyright law and site terms.
+
+## Stage plan
+
+The implementation is being delivered in verified stages:
+
+1. **Project setup and Home** — version catalog, Material 3 dark/dynamic theme, navigation, shared-link intake and clipboard suggestion.
+2. **Extraction and format picker** — metadata, video/audio variants, format filtering and selection.
+3. **Download engine** — persistent work queue, foreground progress, retries, scoped MediaStore output and post-processing.
+4. **Downloads and playlists** — Room-backed history, active/completed/failed states and playlist selection.
+5. **Settings and onboarding** — preferences, legal notice, first-run education and actionable errors.
+6. **Quality and release** — unit/UI tests, R8, documentation, CI and release build/signing instructions.
+
+A stage is not considered complete until its Android build/test gate has passed.
+
+## Current capabilities retained from the downloader base
+
+- Share HTTP/HTTPS links from other apps or paste them into Home.
+- Detect source formats using yt-dlp.
+- Choose available source video/audio formats and optionally extract audio.
+- Opt in to playlist downloads.
+- Trim a clip by start/end seconds.
+- Save through Android's storage APIs and select a custom destination.
+- Receive foreground download notifications.
 
 ## Build
-Open in Android Studio with JDK 17 and Android SDK 35. Run `gradle assembleDebug` (or use Android Studio Sync and Build). The repository CI workflow runs unit tests and builds a debug APK, then publishes the APK as a workflow artifact.
 
-## Design references
+Open the project in Android Studio with JDK 17 and Android SDK 35. The CI workflow uses Gradle 8.9 and runs:
 
-The format-selection, playlist opt-in, and destination-preference feature set was informed by the open-source Android downloader [Seal](https://github.com/JunkFood02/Seal). Storage publishing was compared with [NFSAWAN/VideoDownloader](https://github.com/NFSAWAN/VideoDownloader), and queue/reliability concepts were reviewed in [XDM](https://github.com/itsolaph/xdm). No source files from those projects were copied into this implementation.
+```bash
+gradle --no-daemon testDebugUnitTest assembleDebug
+```
 
-## Limits
-DRM-protected, private, paywalled or login-gated media may be unavailable. Download only media you own or are authorized to save, and follow source-site terms.
+## Release signing
 
-## License
-GPL-3.0 due to the youtubedl-android integration. See THIRD_PARTY_NOTICES.md.
+A release signing configuration and exact keystore instructions will be added in Stage 6. Do not commit keystores or signing passwords to source control.
+
+## Privacy
+
+VidSave is designed for local-first operation. It does not require an account. URLs may contain access tokens; the app must not write raw URLs to logs.
+
+## Legal
+
+Only download content you own or have permission to download. You are responsible for complying with copyright law and site terms.

@@ -9,6 +9,7 @@ import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Environment
@@ -135,6 +136,9 @@ class DownloadService : Service() {
             queueMutex.withLock {
                 val id = "download-$startId"
                 var temporaryFolder: File? = null
+                var wifiNetworkCallback: ConnectivityManager.NetworkCallback? = null
+                var wifiPolicyStopped = false
+                val connectivityManager = getSystemService(ConnectivityManager::class.java)
                 try {
                     if (downloadDao.getById(downloadId)?.status == "CANCELLED" || cancelledDownloadIds.contains(downloadId)) {
                         cancelledDownloadIds.add(downloadId)
@@ -228,6 +232,28 @@ class DownloadService : Service() {
                     }
 
                     if (cancelledProcessId == id) error("Download cancelled.")
+                    if (preferences.getBoolean("wifi_only", false)) {
+                        val callback = object : ConnectivityManager.NetworkCallback() {
+                            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                                if (!capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                                    wifiPolicyStopped = true
+                                    cancelledProcessId = id
+                                    runCatching { YoutubeDL.getInstance().destroyProcessById(id) }
+                                }
+                            }
+                            override fun onLost(network: Network) {
+                                val active = connectivityManager.activeNetwork
+                                val activeCapabilities = active?.let(connectivityManager::getNetworkCapabilities)
+                                if (activeCapabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) != true) {
+                                    wifiPolicyStopped = true
+                                    cancelledProcessId = id
+                                    runCatching { YoutubeDL.getInstance().destroyProcessById(id) }
+                                }
+                            }
+                        }
+                        wifiNetworkCallback = callback
+                        connectivityManager.registerDefaultNetworkCallback(callback)
+                    }
                     YoutubeDL.getInstance().execute(request, id, false) { progress, eta, speed ->
                         val pct = progress.toInt().coerceIn(0, 100)
                         DownloadTransferStore.update(this@DownloadService, url, audio, "Downloading", pct, speed.orEmpty(), eta, true, pendingDownloads)
@@ -338,14 +364,17 @@ class DownloadService : Service() {
                     )
                 } catch (e: Exception) {
                     val exceededServiceLimit = timedOutProcessId == id
-                    val wasCancelled = (cancelledProcessId == id || cancelledDownloadIds.contains(downloadId)) && !exceededServiceLimit
+                    val wasCancelled = (cancelledProcessId == id || cancelledDownloadIds.contains(downloadId)) && !exceededServiceLimit && !wifiPolicyStopped
+                    val wifiStopped = wifiPolicyStopped && !exceededServiceLimit
                     val result = when {
                         exceededServiceLimit -> "Failed: Android 15 foreground-service time limit reached"
+                        wifiStopped -> "Failed: Wi-Fi connection lost while Wi-Fi-only was enabled"
                         wasCancelled -> "Cancelled"
                         else -> "Failed: ${DownloadRules.safeErrorMessage(e.message)}"
                     }
                     val message = when {
                         exceededServiceLimit -> "Download stopped: Android foreground-service time limit reached."
+                        wifiStopped -> "Download stopped: Wi-Fi disconnected. Reconnect to Wi-Fi and retry."
                         wasCancelled -> "Download cancelled."
                         else -> "Download failed: ${DownloadRules.safeErrorMessage(e.message)}"
                     }
@@ -357,6 +386,7 @@ class DownloadService : Service() {
                         notification(message, 0, false)
                     )
                 } finally {
+                    wifiNetworkCallback?.let { callback -> runCatching { connectivityManager.unregisterNetworkCallback(callback) } }
                     processId = null
                     currentUrl = null
                     currentDownloadId = null

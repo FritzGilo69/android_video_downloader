@@ -2,6 +2,8 @@ package com.fritzzz.videodownloader
 
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
+import org.json.JSONArray
+import org.json.JSONObject
 
 data class PlaylistItem(
     val id: String,
@@ -32,39 +34,52 @@ object PlaylistPreviewer {
             addOption("--playlist-end", MAX_PREVIEW_ITEMS)
         }
         val response = YoutubeDL.getInstance().execute(request)
-        val root = YoutubeDL.objectMapper.readTree(response.out)
-        val entries = root.path("entries")
-        require(entries.isArray) { "This link did not return a playlist." }
+        val root = JSONObject(response.out)
+        val entries = root.optJSONArray("entries")
+            ?: throw IllegalArgumentException("This link did not return a playlist.")
 
-        val items = entries.mapIndexedNotNull { index, entry ->
-            if (entry.isNull || entry.isMissingNode) return@mapIndexedNotNull null
-            val id = entry.path("id").asText("").ifBlank { "item-${index + 1}" }
-            val extractor = entry.path("ie_key").asText("").ifBlank {
-                entry.path("extractor_key").asText("")
+        val items = parseEntries(entries)
+        require(items.isNotEmpty()) {
+            "No downloadable playlist entries were found in the first $MAX_PREVIEW_ITEMS items."
+        }
+        val title = root.optString("title").takeIf { it.isNotBlank() } ?: "Playlist"
+        return PlaylistPreview(title, items)
+    }
+
+    internal fun parseEntries(entries: JSONArray): List<PlaylistItem> {
+        val items = ArrayList<PlaylistItem>(minOf(entries.length(), MAX_PREVIEW_ITEMS))
+        val seenUrls = HashSet<String>()
+        for (index in 0 until minOf(entries.length(), MAX_PREVIEW_ITEMS)) {
+            val entry = entries.optJSONObject(index) ?: continue
+            val id = entry.optString("id").ifBlank { "item-${index + 1}" }
+            val extractor = entry.optString("ie_key").ifBlank {
+                entry.optString("extractor_key")
             }
-            val webpage = entry.path("webpage_url").asText("")
-            val rawUrl = entry.path("url").asText("")
+            val webpage = entry.optString("webpage_url")
+            val rawUrl = entry.optString("url")
             val resolvedUrl = when {
                 DownloadRules.isHttpUrl(webpage) -> webpage
                 DownloadRules.isHttpUrl(rawUrl) -> rawUrl
                 extractor.equals("Youtube", ignoreCase = true) && id.isNotBlank() ->
                     "https://www.youtube.com/watch?v=$id"
-                else -> return@mapIndexedNotNull null
+                else -> continue
             }
-            val title = entry.path("title").asText("").ifBlank { "Untitled item ${index + 1}" }
-            val duration = entry.path("duration").asInt(0).coerceAtLeast(0)
-            val thumbnail = entry.path("thumbnail").asText("").takeIf { it.startsWith("https://") }
-            PlaylistItem(
+            if (!seenUrls.add(resolvedUrl)) continue
+
+            val title = entry.optString("title").ifBlank { "Untitled item ${index + 1}" }
+            val duration = entry.optDouble("duration", 0.0)
+                .takeIf { it.isFinite() && it > 0.0 }
+                ?.toInt() ?: 0
+            val thumbnail = entry.optString("thumbnail")
+                .takeIf { it.startsWith("https://") }
+            items += PlaylistItem(
                 id = "${index + 1}:$id",
                 title = title,
                 url = resolvedUrl,
                 durationSeconds = duration,
                 thumbnail = thumbnail
             )
-        }.distinctBy { it.url }
-
-        require(items.isNotEmpty()) { "No downloadable playlist entries were found in the first $MAX_PREVIEW_ITEMS items." }
-        val title = root.path("title").asText("").ifBlank { "Playlist" }
-        return PlaylistPreview(title, items)
+        }
+        return items
     }
 }

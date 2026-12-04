@@ -27,6 +27,6 @@ object DownloadDestination {
 
     fun clear(context: Context, audio: Boolean) {
         val key = if (audio) KEY_AUDIO_TREE_URI else KEY_VIDEO_TREE_URI
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(key).apply()
+        val editor = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(key)\n        if (!audio) editor.remove(KEY_LEGACY_TREE_URI)\n        editor.apply()
     }
 }

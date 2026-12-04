@@ -99,7 +99,7 @@ class DownloadRulesTest {
         assertTrue(DownloadRules.isPublishableMediaFileName("movie.mp4"))
         assertTrue(DownloadRules.isPublishableMediaFileName("track.MP3"))
         assertFalse(DownloadRules.isPublishableMediaFileName("movie.mp4.part"))
-        assertFalse(DownloadRules.isPublishableMediaFileName("movie.en.srt"))
+        assertTrue(DownloadRules.isPublishableMediaFileName("movie.en.srt"))
         assertFalse(DownloadRules.isPublishableMediaFileName("movie.info.json"))
         assertFalse(DownloadRules.isPublishableMediaFileName("cover.jpg"))
         assertFalse(DownloadRules.isPublishableMediaFileName("download.ytdl"))

@@ -322,10 +322,10 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                                             thumbnailUrl = info.thumbnail?.takeIf { it.startsWith("https://") }
                                             channelName = info.uploader.orEmpty()
                                             mediaDuration = info.duration
-                                            val manifestOnlyLive = info.duration <= 0 && info.formats.orEmpty().any { format ->
-                                                val manifest = format.manifestUrl.orEmpty().lowercase()
-                                                manifest.contains(".m3u8") || manifest.contains(".mpd")
-                                            }
+                                            val manifestOnlyLive = MediaExtractionRules.isManifestOnlyLive(
+                                                info.duration,
+                                                info.formats.orEmpty().map { it.manifestUrl }
+                                            )
                                             liveStreamDetected = manifestOnlyLive
                                             formats = if (manifestOnlyLive) emptyList() else info.formats.orEmpty().mapNotNull { f ->
                                                 val id = f.formatId ?: return@mapNotNull null

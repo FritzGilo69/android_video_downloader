@@ -167,6 +167,8 @@ class DownloadService : Service() {
             startForeground(NOTIFICATION_ID, notification("Added to download queue", 0, true))
         }
         scope.launch {
+            var hasSlot = false
+            try {
             val existingRecord = downloadDao.getById(downloadId)
             if (existingRecord == null) {
                 downloadDao.upsert(downloadRecord)
@@ -188,7 +190,6 @@ class DownloadService : Service() {
             }
             // Admit jobs in persisted FIFO order, up to the current user-selected limit.
             // The gate is held only while reserving/releasing a slot, never while yt-dlp runs.
-            var hasSlot = false
             while (!hasSlot) {
                 val state = downloadDao.getById(downloadId)?.status
                 if (state != "QUEUED") break
@@ -201,6 +202,30 @@ class DownloadService : Service() {
                     }
                 }
                 if (!hasSlot) delay(100)
+            }
+            } catch (e: Exception) {
+                // Queue admission happens before the transfer's cleanup block. A Room or
+                // scheduler failure here must not strand the foreground service's pending count.
+                val current = runCatching { downloadDao.getById(downloadId) }.getOrNull()
+                if (current?.status == "QUEUED") {
+                    val safeError = DownloadRules.safeErrorMessage(e.message)
+                    runCatching {
+                        downloadDao.setStatus(downloadId, "FAILED", System.currentTimeMillis(), safeError)
+                    }
+                    runCatching { DownloadHistory.add(this@DownloadService, url, "Failed: $safeError") }
+                    runCatching {
+                        getSystemService(NotificationManager::class.java).notify(
+                            downloadNotificationId(downloadId),
+                            notification("Download failed: $safeError", 0, false, downloadId)
+                        )
+                    }
+                }
+                val stopId = synchronized(this@DownloadService) {
+                    pendingDownloads = (pendingDownloads - 1).coerceAtLeast(0)
+                    if (pendingDownloads == 0) latestStartId else null
+                }
+                stopId?.let { stopSelfResult(it) }
+                return@launch
             }
             val reservedSlot = hasSlot
             run {

@@ -652,10 +652,10 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                         if (!DownloadRules.isHttpUrl(link)) status = "Enter a valid http or https link."
                         else if (invalidTrim) status = "End time must be greater than start time."
                         else if (includeSubtitles && runCatching { DownloadRules.normalizeSubtitleLanguages(subtitleLanguages) }.isFailure) status = "Enter valid comma-separated subtitle language codes, such as en.* or en,es."
-                        else if (playlistPreviewUrl == link && playlistPreview != null && selectedPlaylistItems.isEmpty()) status = "Select at least one playlist item to download."
+                        else if (playlistState.sourceUrl == link && playlistPreview != null && selectedPlaylistItems.isEmpty()) status = "Select at least one playlist item to download."
                         else {
                             val selectedItems = playlistPreview
-                                ?.takeIf { playlistPreviewUrl == link }
+                                ?.takeIf { playlistState.sourceUrl == link }
                                 ?.items
                                 ?.filter { it.id in selectedPlaylistItems }
                                 .orEmpty()

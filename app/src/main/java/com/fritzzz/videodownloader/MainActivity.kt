@@ -212,19 +212,19 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                                                     String.format(java.util.Locale.US, "%.1f MB", bytes / 1048576.0)
                                                 } ?: "size unknown"
                                                 val kind = when { video && sound -> "Video + audio"; video -> "Video only"; else -> "Audio only" }
-                                                val resolution = if (f.height > 0) "\${f.height}p" else f.formatNote ?: "audio"
-                                                val fps = if (f.fps > 0) " · \${f.fps} fps" else ""
+                                                val resolution = if (f.height > 0) "${f.height}p" else f.formatNote ?: "audio"
+                                                val fps = if (f.fps > 0) " · ${f.fps} fps" else ""
                                                 val codecs = listOfNotNull(f.ext, f.vcodec?.takeUnless { it == "none" }, f.acodec?.takeUnless { it == "none" }).distinct().joinToString(" / ")
                                                 FormatChoice(id, "$resolution · $kind · $codecs$fps · $size", f.height, video, sound)
                                             }.distinctBy { it.id }.sortedWith(compareByDescending<FormatChoice> { it.height }.thenByDescending { it.hasAudio })
                                             if (formats.isEmpty()) status = "The source returned no selectable formats."
                                             else {
                                                 selectedFormat = formats.firstOrNull { it.hasVideo && it.hasAudio }?.id ?: formats.first().id
-                                                status = "Found \${formats.size} formats."
+                                                status = "Found ${formats.size} formats."
                                                 showFormatPicker = true
                                             }
                                         } catch (e: Exception) {
-                                            status = "Could not inspect this link: \${e.message ?: "unsupported source"}"
+                                            status = "Could not inspect this link: ${e.message ?: "unsupported source"}"
                                         } finally { detecting = false }
                                     }
                                 },
@@ -287,7 +287,7 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                         if (formats.isNotEmpty()) {
                             val selected = formats.firstOrNull { it.id == selectedFormat }
                             OutlinedButton(onClick = { showFormatPicker = true }, modifier = Modifier.fillMaxWidth()) {
-                                Text(if (selected == null) "Choose source quality" else "Quality · \${selected.label}")
+                                Text(if (selected == null) "Choose source quality" else "Quality · ${selected.label}")
                             }
                         } else {
                             Text(

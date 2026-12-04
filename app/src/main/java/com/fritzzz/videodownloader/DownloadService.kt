@@ -194,7 +194,7 @@ class DownloadService : Service() {
 
                     outputs.forEach { output ->
                         if (cancelledProcessId == id) error("Download cancelled.")
-                        val selectedTree = DownloadDestination.get(this@DownloadService)
+                        val selectedTree = DownloadDestination.get(this@DownloadService, audio)
                         if (selectedTree != null) {
                             val extension = output.extension.lowercase()
                             val mimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
@@ -220,7 +220,7 @@ class DownloadService : Service() {
                             val mimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
                                 ?: "application/octet-stream"
                             val values = ContentValues().apply {
-                                put(MediaStore.MediaColumns.DISPLAY_NAME, uniqueMediaStoreName(output.name))
+                                put(MediaStore.MediaColumns.DISPLAY_NAME, uniqueMediaStoreName(output.name, audio))
                                 put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
                                 put(
                                     MediaStore.MediaColumns.RELATIVE_PATH,
@@ -276,7 +276,7 @@ class DownloadService : Service() {
                     runCatching { DownloadHistory.add(this@DownloadService, url, "Completed") }
                     getSystemService(NotificationManager::class.java).notify(
                         NOTIFICATION_ID,
-                        notification(if (DownloadDestination.get(this@DownloadService) != null) "Saved to selected folder." else "Saved in Downloads/VideoDownloader.", 100, false)
+                        notification(if (DownloadDestination.get(this@DownloadService, audio) != null) "Saved to selected folder." else "Saved in Downloads/VideoDownloader/${if (audio) "Audio" else "Video"}.", 100, false)
                     )
                 } catch (e: Exception) {
                     val exceededServiceLimit = timedOutProcessId == id
@@ -350,11 +350,11 @@ class DownloadService : Service() {
     private fun uniqueLegacyDestination(directory: File, fileName: String): File =
         File(directory, DownloadRules.uniqueFileName(fileName) { File(directory, it).exists() })
 
-    private fun uniqueMediaStoreName(fileName: String): String {
+    private fun uniqueMediaStoreName(fileName: String, audio: Boolean): String {
         val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
         return DownloadRules.uniqueFileName(fileName) { candidate ->
             val selection = MediaStore.MediaColumns.DISPLAY_NAME + " = ? AND " + MediaStore.MediaColumns.RELATIVE_PATH + " = ?"
-            val args = arrayOf(candidate, Environment.DIRECTORY_DOWNLOADS + "/VideoDownloader/")
+            val category = if (audio) "Audio" else "Video"\n            val args = arrayOf(candidate, Environment.DIRECTORY_DOWNLOADS + "/VideoDownloader/" + category + "/")
             contentResolver.query(collection, arrayOf(MediaStore.MediaColumns._ID), selection, args, null)?.use {
                 it.moveToFirst()
             } ?: false

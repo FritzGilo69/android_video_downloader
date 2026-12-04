@@ -114,8 +114,10 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var history by remember { mutableStateOf(DownloadHistory.latest(context)) }
     val scope = rememberCoroutineScope()
-    var destinationLabel by remember {
-        mutableStateOf(if (DownloadDestination.get(context, false) == null) "Downloads/VideoDownloader" else "Custom folder selected")
+    val destinationLabel = if (DownloadDestination.get(context, audio) == null) {
+        if (audio) "Downloads/VideoDownloader/Audio" else "Downloads/VideoDownloader/Video"
+    } else {
+        "Custom \${if (audio) "audio" else "video"} folder"
     }
     val destinationPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
@@ -124,9 +126,8 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                     uri,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                 )
-                DownloadDestination.set(context, uri, false)
-                destinationLabel = "Custom folder selected"
-                status = "Future downloads will be saved in the selected folder."
+                DownloadDestination.set(context, uri, audio)
+                status = "Future \${if (audio) "audio" else "video"} downloads will use the selected folder."
             }.onFailure {
                 status = "Could not keep access to that folder: " + (it.message ?: "permission error")
             }
@@ -462,15 +463,17 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                     shape = MaterialTheme.shapes.extraLarge
                 ) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("SAVE LOCATION", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(destinationLabel, style = MaterialTheme.typography.bodyMedium)
+                        Text(if (audio) "AUDIO DESTINATION" else "VIDEO DESTINATION",
+                            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(destinationLabel, style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = { destinationPicker.launch(null) }, modifier = Modifier.weight(1f)) {
-                                Text("Choose folder")
+                                Text(if (audio) "Choose audio folder" else "Choose video folder")
                             }
                             TextButton(onClick = {
                                 runCatching {
-                                    DownloadDestination.get(context, false)?.let { uri ->
+                                    DownloadDestination.get(context, audio)?.let { uri ->
                                         runCatching {
                                             context.contentResolver.releasePersistableUriPermission(
                                                 uri,
@@ -478,9 +481,8 @@ private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
                                             )
                                         }
                                     }
-                                    DownloadDestination.clear(context, false)
-                                    destinationLabel = "Downloads/VideoDownloader"
-                                    status = "Default download folder restored."
+                                    DownloadDestination.clear(context, audio)
+                                    status = "\${if (audio) "Audio" else "Video"} destination restored."
                                 }.onFailure { status = "Could not reset folder access: " + it.message }
                             }) { Text("Reset") }
                         }

@@ -47,6 +47,7 @@ class DownloadService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_PAUSE_DOWNLOAD) {
+            synchronized(this) { latestStartId = maxOf(latestStartId, startId) }
             val requestedId = intent.getStringExtra(EXTRA_DOWNLOAD_ID) ?: return START_NOT_STICKY
             scope.launch {
                 val dao = DownloadDatabase.get(this@DownloadService).downloads()
@@ -65,6 +66,7 @@ class DownloadService : Service() {
             return START_NOT_STICKY
         }
         if (intent?.action == ACTION_CANCEL_DOWNLOAD) {
+            synchronized(this) { latestStartId = maxOf(latestStartId, startId) }
             val requestedId = intent.getStringExtra(EXTRA_DOWNLOAD_ID) ?: return START_NOT_STICKY
             scope.launch {
                 val dao = DownloadDatabase.get(this@DownloadService).downloads()
@@ -88,6 +90,7 @@ class DownloadService : Service() {
             return START_NOT_STICKY
         }
         if (intent?.action == ACTION_CANCEL_CURRENT) {
+            synchronized(this) { latestStartId = maxOf(latestStartId, startId) }
             val activeId = synchronized(this) {
                 val activeEntry = processIds.entries.firstOrNull()
                 if (activeEntry != null) {

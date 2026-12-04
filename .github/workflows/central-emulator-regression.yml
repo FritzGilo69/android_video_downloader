@@ -30,10 +30,22 @@ jobs:
           gradle-version: '8.9'
       - name: Configure Android SDK tools
         run: echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
-      - name: Install Android SDK
+      - name: Install Android SDK (retry transient package-download failures)
         run: |
+          set -euo pipefail
           yes | sdkmanager --licenses >/dev/null
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "emulator" "system-images;android-35;google_apis;x86_64"
+          # Google SDK package downloads occasionally return truncated ZIP archives.
+          # Clear the SDK manager's partial download cache and retry the complete install.
+          for attempt in 1 2 3; do
+            if sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "emulator" "system-images;android-35;google_apis;x86_64"; then
+              exit 0
+            fi
+            echo "Android SDK installation attempt $attempt failed."
+            rm -rf "$HOME/.android/cache" "$ANDROID_HOME/system-images/android-35/google_apis/x86_64"
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 15)); fi
+          done
+          echo "Android SDK installation failed after three attempts."
+          exit 1
       - name: Run unit tests and build debug APK
         run: |
           set -euo pipefail

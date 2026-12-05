@@ -1,12 +1,15 @@
 package com.fritzzz.videodownloader
 
 import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,6 +26,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,6 +34,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -53,6 +58,7 @@ import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -80,6 +86,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -91,6 +98,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -99,6 +107,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.graphics.toColorInt
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
@@ -121,25 +130,16 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val darkMode = (resources.configuration.uiMode and
-            Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             // Keep the three-button navigation bar from painting a bright contrast
-            // scrim over the dark app surface.
+            // scrim over the app surface.
             window.isNavigationBarContrastEnforced = false
         }
-        window.navigationBarColor = android.graphics.Color.parseColor(
-            if (darkMode) "#0F1216" else "#F7F9FC"
-        )
-        WindowCompat.getInsetsController(window, window.decorView)
-            .isAppearanceLightNavigationBars = !darkMode
         if (savedInstanceState == null) {
-            viewModel.applyIncoming(readIncoming(intent))
+            handleIncoming(readIncoming(intent))
         }
         setContent {
-            VideoDownloaderTheme {
-                DownloaderScreen(viewModel)
-            }
+            DownloaderApp(viewModel)
         }
         requestNeededPermissions()
     }
@@ -147,7 +147,17 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        viewModel.applyIncoming(readIncoming(intent))
+        handleIncoming(readIncoming(intent))
+    }
+
+    private fun handleIncoming(value: String) {
+        if (value.isBlank()) return
+        viewModel.applyIncoming(value)
+        if (AppSettings.autoDetect.value) {
+            // A shared link is an explicit intent to download, so inspect it
+            // immediately but leave the format sheet closed for a calmer entry.
+            viewModel.detectFormats(openPicker = false)
+        }
     }
 
     private fun readIncoming(intent: Intent?): String = when (intent?.action) {
@@ -175,13 +185,97 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun VideoDownloaderTheme(content: @Composable () -> Unit) {
+private fun VideoDownloaderTheme(
+    dark: Boolean,
+    content: @Composable () -> Unit
+) {
     MaterialTheme(
-        colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors,
+        colorScheme = if (dark) DarkColors else LightColors,
         typography = compactTypography(),
         content = content
     )
 }
+
+@Composable
+private fun DownloaderApp(viewModel: DownloadViewModel) {
+    val systemDark = isSystemInDarkTheme()
+    val themeMode by AppSettings.themeMode.collectAsStateWithLifecycle()
+    val defaultAudio by AppSettings.defaultAudio.collectAsStateWithLifecycle()
+    val autoDetect by AppSettings.autoDetect.collectAsStateWithLifecycle()
+    val dark = when (themeMode) {
+        ThemeMode.System -> systemDark
+        ThemeMode.Light -> false
+        ThemeMode.Dark -> true
+    }
+
+    VideoDownloaderTheme(dark = dark) {
+        AppSystemBars(dark = dark)
+
+        val state by viewModel.ui.collectAsStateWithLifecycle()
+        val screen by viewModel.screen.collectAsStateWithLifecycle()
+        val context = LocalContext.current
+        val versionName = remember(context) { packageVersion(context) }
+
+        BackHandler(enabled = screen != AppScreen.Home) {
+            viewModel.navigateBack()
+        }
+
+        when (screen) {
+            AppScreen.Home -> DownloaderScreen(
+                state = state,
+                viewModel = viewModel,
+                onOpenSettings = { viewModel.navigateTo(AppScreen.Settings) }
+            )
+
+            AppScreen.Settings -> SettingsScreen(
+                themeMode = themeMode,
+                defaultAudio = defaultAudio,
+                autoDetect = autoDetect,
+                engine = state.engine,
+                ytDlpVersion = state.ytDlpVersion,
+                updatingYtDlp = state.updatingYtDlp,
+                historyCount = state.history.size,
+                versionName = versionName,
+                onThemeMode = AppSettings::setThemeMode,
+                onDefaultAudio = AppSettings::setDefaultAudio,
+                onAutoDetect = AppSettings::setAutoDetect,
+                onClearHistory = viewModel::clearHistory,
+                onUpdateEngine = viewModel::updateYtDlp,
+                onOpenAbout = { viewModel.navigateTo(AppScreen.About) },
+                onBack = viewModel::navigateBack
+            )
+
+            AppScreen.About -> AboutScreen(
+                versionName = versionName,
+                onBack = viewModel::navigateBack
+            )
+        }
+    }
+}
+
+@Suppress("DEPRECATION")
+@Composable
+private fun AppSystemBars(dark: Boolean) {
+    val view = LocalView.current
+    val activity = LocalContext.current.findActivity()
+    SideEffect {
+        val window = activity?.window ?: return@SideEffect
+        window.navigationBarColor = (if (dark) "#0F1216" else "#F7F9FC").toColorInt()
+        val controller = WindowCompat.getInsetsController(window, view)
+        controller.isAppearanceLightNavigationBars = !dark
+        controller.isAppearanceLightStatusBars = !dark
+    }
+}
+
+private fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+private fun packageVersion(context: Context): String = runCatching {
+    context.packageManager.getPackageInfo(context.packageName, 0).versionName
+}.getOrNull().orEmpty()
 
 /**
  * A deliberate slate/blue palette keeps the utility consistent across devices
@@ -293,8 +387,11 @@ private fun compactTypography(): Typography = Typography(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DownloaderScreen(viewModel: DownloadViewModel) {
-    val state by viewModel.ui.collectAsStateWithLifecycle()
+private fun DownloaderScreen(
+    state: DownloaderUiState,
+    viewModel: DownloadViewModel,
+    onOpenSettings: () -> Unit
+) {
     @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
@@ -323,22 +420,13 @@ private fun DownloaderScreen(viewModel: DownloadViewModel) {
                         }
                     },
                     actions = {
-                        if (state.updatingYtDlp) {
-                            CircularProgressIndicator(
-                                Modifier
-                                    .padding(end = 16.dp)
-                                    .size(18.dp),
-                                strokeWidth = 2.dp
+                        IconButton(onClick = onOpenSettings) {
+                            Icon(
+                                Icons.Default.Settings,
+                                contentDescription = stringResource(R.string.settings_open),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
                             )
-                        } else {
-                            IconButton(onClick = viewModel::updateYtDlp) {
-                                Icon(
-                                    Icons.Default.Refresh,
-                                    contentDescription = stringResource(R.string.ytdlp_update),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
                         }
                     }
                 )
@@ -354,70 +442,78 @@ private fun DownloaderScreen(viewModel: DownloadViewModel) {
             }
         }
     ) { padding ->
-        LazyColumn(
+        Box(
             Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(
-                start = 14.dp,
-                end = 14.dp,
-                top = 8.dp,
-                bottom = 24.dp
-            ),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            contentAlignment = Alignment.TopCenter
         ) {
-            (state.engine as? EngineState.Failed)?.let { failure ->
+            LazyColumn(
+                Modifier
+                    .fillMaxHeight()
+                    .widthIn(max = 720.dp)
+                    .fillMaxWidth(),
+                contentPadding = PaddingValues(
+                    start = 14.dp,
+                    end = 14.dp,
+                    top = 8.dp,
+                    bottom = 24.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                (state.engine as? EngineState.Failed)?.let { failure ->
+                    item {
+                        EngineFailureBanner(
+                            message = failure.message,
+                            onRetry = viewModel::retryEngine
+                        )
+                    }
+                }
+
                 item {
-                    EngineFailureBanner(
-                        message = failure.message,
-                        onRetry = viewModel::retryEngine
+                    NewDownloadCard(
+                        state = state,
+                        engineReady = engineReady,
+                        trimExpanded = trimExpanded,
+                        onToggleTrim = { trimExpanded = !trimExpanded },
+                        onUrlChange = viewModel::onUrlChange,
+                        onPaste = {
+                            scope.launch {
+                                val text = clipboard.getText()?.text.orEmpty()
+                                val value = DownloadRules.extractHttpUrl(text) ?: text.trim()
+                                viewModel.onUrlChange(value)
+                            }
+                        },
+                        onDetect = { viewModel.detectFormats() },
+                        onSetAudio = viewModel::setAudio,
+                        onOpenPicker = { viewModel.setShowFormatPicker(true) },
+                        onTrimStart = viewModel::setTrimStart,
+                        onTrimEnd = viewModel::setTrimEnd,
+                        onResetTrim = {
+                            viewModel.setTrimStart("")
+                            viewModel.setTrimEnd("")
+                        },
+                        onDownload = { viewModel.startDownload(context) }
                     )
                 }
-            }
 
-            item {
-                NewDownloadCard(
-                    state = state,
-                    engineReady = engineReady,
-                    trimExpanded = trimExpanded,
-                    onToggleTrim = { trimExpanded = !trimExpanded },
-                    onUrlChange = viewModel::onUrlChange,
-                    onPaste = {
-                        scope.launch {
-                            val text = clipboard.getText()?.text.orEmpty()
-                            val value = DownloadRules.extractHttpUrl(text) ?: text.trim()
-                            viewModel.onUrlChange(value)
-                        }
-                    },
-                    onDetect = viewModel::detectFormats,
-                    onSetAudio = viewModel::setAudio,
-                    onOpenPicker = { viewModel.setShowFormatPicker(true) },
-                    onTrimStart = viewModel::setTrimStart,
-                    onTrimEnd = viewModel::setTrimEnd,
-                    onResetTrim = {
-                        viewModel.setTrimStart("")
-                        viewModel.setTrimEnd("")
-                    },
-                    onDownload = { viewModel.startDownload(context) }
-                )
-            }
+                item {
+                    StatusLine(status = state.status, busy = state.detecting)
+                }
 
-            item {
-                StatusLine(status = state.status, busy = state.detecting)
-            }
+                item {
+                    HistorySection(
+                        history = state.history,
+                        onRequestClear = { showClearDialog = true }
+                    )
+                }
 
-            item {
-                HistorySection(
-                    history = state.history,
-                    onRequestClear = { showClearDialog = true }
-                )
-            }
-
-            item {
-                EngineFooter(
-                    state = state,
-                    onUpdate = viewModel::updateYtDlp
-                )
+                item {
+                    EngineFooter(
+                        state = state,
+                        onUpdate = viewModel::updateYtDlp
+                    )
+                }
             }
         }
     }

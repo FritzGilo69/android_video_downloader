@@ -27,7 +27,8 @@ the developer or to third parties.
 - **Temporary files:** kept in app-specific storage while a download is in
   progress, deleted after the file is published, and stale folders are removed
   after seven days.
-- **Settings:** the last requested yt-dlp release tag.
+- **Settings:** theme mode, default output (video or audio), auto-detect after
+  sharing, and the last requested yt-dlp release tag. Stored only on this device.
 
 Android cloud backup and device-to-device transfer are disabled for this app.
 

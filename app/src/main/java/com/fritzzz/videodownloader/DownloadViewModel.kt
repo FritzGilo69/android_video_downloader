@@ -20,6 +20,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 
+enum class AppScreen {
+    Home,
+    Settings,
+    About
+}
+
 data class FormatChoice(
     val id: String,
     val height: Int,
@@ -60,10 +66,14 @@ class DownloadViewModel(
     private var detectJob: Job? = null
     private var inspectProcessId: String? = null
 
+    private val _screen = MutableStateFlow(AppScreen.Home)
+    val screen: StateFlow<AppScreen> = _screen.asStateFlow()
+
     private val _ui = MutableStateFlow(
         DownloaderUiState(
             url = savedStateHandle.get<String>(KEY_URL).orEmpty(),
-            audio = savedStateHandle.get<Boolean>(KEY_AUDIO) ?: false,
+            audio = savedStateHandle.get<Boolean>(KEY_AUDIO)
+                ?: AppSettings.defaultAudio.value,
             trimStart = savedStateHandle.get<String>(KEY_TRIM_START).orEmpty(),
             trimEnd = savedStateHandle.get<String>(KEY_TRIM_END).orEmpty(),
             selectedFormatId = savedStateHandle.get<String>(KEY_FORMAT_ID).orEmpty(),
@@ -85,10 +95,23 @@ class DownloadViewModel(
         }
     }
 
+    fun navigateTo(screen: AppScreen) {
+        _screen.value = screen
+    }
+
+    fun navigateBack() {
+        _screen.value = when (_screen.value) {
+            AppScreen.Home -> AppScreen.Home
+            AppScreen.Settings -> AppScreen.Home
+            AppScreen.About -> AppScreen.Settings
+        }
+    }
+
     fun applyIncoming(value: String) {
         val trimmed = value.trim()
         if (trimmed.isBlank()) return
         cancelInspection()
+        _screen.value = AppScreen.Home
         savedStateHandle[KEY_URL] = trimmed
         _ui.update {
             it.copy(
@@ -163,7 +186,7 @@ class DownloadViewModel(
         refreshHistory()
     }
 
-    fun detectFormats() {
+    fun detectFormats(openPicker: Boolean = true) {
         val url = _ui.value.url.trim()
         if (!DownloadRules.isHttpUrl(url)) {
             _ui.update { it.copy(status = app.getString(R.string.error_invalid_url)) }
@@ -235,7 +258,7 @@ class DownloadViewModel(
                             durationSeconds = info.durationSeconds,
                             formats = choices,
                             selectedFormatId = selected,
-                            showFormatPicker = true,
+                            showFormatPicker = openPicker,
                             status = app.resources.getQuantityString(
                                 R.plurals.status_formats_found,
                                 choices.size,

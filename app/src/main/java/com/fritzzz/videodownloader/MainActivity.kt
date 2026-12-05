@@ -3,234 +3,480 @@ package com.fritzzz.videodownloader
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Bundle
 import android.os.Build
+import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.*
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Link
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.yausername.youtubedl_android.YoutubeDL
-import kotlinx.coroutines.Dispatchers
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import java.text.DateFormat
+import java.util.Date
 
 class MainActivity : ComponentActivity() {
-    private var incoming by mutableStateOf("")
+    private val viewModel: DownloadViewModel by viewModels()
+
+    private val notificationPermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
+
+    private val storagePermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        incoming = readIncoming(intent)
-        setContent { DownloaderScreen(incoming) { incoming = it } }
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1001)
-        } else if (Build.VERSION.SDK_INT <= 28 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), 1002)
+        if (savedInstanceState == null) {
+            viewModel.applyIncoming(readIncoming(intent))
         }
+        setContent {
+            VideoDownloaderTheme {
+                DownloaderScreen(viewModel)
+            }
+        }
+        requestNeededPermissions()
     }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        incoming = readIncoming(intent)
+        viewModel.applyIncoming(readIncoming(intent))
     }
-    private fun readIncoming(i: Intent?): String = when (i?.action) {
-        Intent.ACTION_SEND -> i.getStringExtra(Intent.EXTRA_TEXT)?.let { DownloadRules.extractHttpUrl(it) ?: it }.orEmpty()
-        Intent.ACTION_VIEW -> i.dataString.orEmpty()
+
+    private fun readIncoming(intent: Intent?): String = when (intent?.action) {
+        Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
+            ?.let { DownloadRules.extractHttpUrl(it) ?: it }
+            .orEmpty()
+
+        Intent.ACTION_VIEW -> intent.dataString.orEmpty()
         else -> ""
+    }
+
+    private fun requestNeededPermissions() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else if (Build.VERSION.SDK_INT <= 28 &&
+            checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        }
     }
 }
 
-private data class FormatChoice(
-    val id: String,
-    val label: String,
-    val height: Int,
-    val hasVideo: Boolean,
-    val hasAudio: Boolean
-)
+@Composable
+private fun VideoDownloaderTheme(content: @Composable () -> Unit) {
+    val dark = androidx.compose.foundation.isSystemInDarkTheme()
+    val context = LocalContext.current
+    val colorScheme = when {
+        Build.VERSION.SDK_INT >= 31 ->
+            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+
+        dark -> darkColorScheme()
+        else -> lightColorScheme()
+    }
+    MaterialTheme(colorScheme = colorScheme, content = content)
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DownloaderScreen(sharedUrl: String, onUrlChange: (String) -> Unit) {
-    var url by remember(sharedUrl) { mutableStateOf(sharedUrl) }
-    var audio by remember { mutableStateOf(false) }
-    var trimStart by remember { mutableStateOf("") }
-    var trimEnd by remember { mutableStateOf("") }
-    var status by remember { mutableStateOf("Paste a link or share one from another app.") }
-    var title by remember { mutableStateOf("") }
-    var formats by remember { mutableStateOf<List<FormatChoice>>(emptyList()) }
-    var selectedFormat by remember { mutableStateOf("") }
-    var showFormatPicker by remember { mutableStateOf(false) }
-    var detecting by remember { mutableStateOf(false) }
+private fun DownloaderScreen(viewModel: DownloadViewModel) {
+    val state by viewModel.ui.collectAsStateWithLifecycle()
+    @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
-    val context = androidx.compose.ui.platform.LocalContext.current
-    var history by remember { mutableStateOf(DownloadHistory.latest(context)) }
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val engineReady = state.engine is EngineState.Ready
 
-    MaterialTheme(colorScheme = darkColorScheme()) {
-        Scaffold(topBar = { TopAppBar(title = { Text("Video Downloader") }) }) { padding ->
-            Column(
-                Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+    Scaffold(
+        topBar = {
+            TopAppBar(title = { Text(stringResource(R.string.app_name)) })
+        }
+    ) { padding ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(
+                stringResource(R.string.hero_title),
+                style = MaterialTheme.typography.headlineMedium
+            )
+            Text(
+                stringResource(R.string.hero_subtitle),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            OutlinedTextField(
+                value = state.url,
+                onValueChange = viewModel::onUrlChange,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.url_label)) },
+                placeholder = { Text(stringResource(R.string.url_placeholder)) },
+                leadingIcon = { Icon(Icons.Default.Link, contentDescription = null) },
+                minLines = 2
+            )
+
+            OutlinedButton(
+                onClick = {
+                    scope.launch {
+                        val text = clipboard.getText()?.text.orEmpty()
+                        val value = DownloadRules.extractHttpUrl(text) ?: text.trim()
+                        viewModel.onUrlChange(value)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Save media from the web", style = MaterialTheme.typography.headlineMedium)
-                Text("Share a link to this app or paste it below. Detect the formats actually offered by the source before downloading.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(
-                    value = url, onValueChange = { url = it; onUrlChange(it); formats = emptyList(); selectedFormat = ""; title = "" },
-                    modifier = Modifier.fillMaxWidth(), label = { Text("Video or audio URL") },
-                    placeholder = { Text("https://…") }, leadingIcon = { Icon(Icons.Default.Link, null) }, minLines = 2
-                )
-                OutlinedButton(onClick = {
-                    clipboard.getText()?.text?.let { val value = DownloadRules.extractHttpUrl(it) ?: it.trim(); url = value; onUrlChange(value); formats = emptyList(); selectedFormat = "" }
-                }, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.ContentPaste, null); Spacer(Modifier.width(8.dp)); Text("Paste link")
-                }
-                Button(
-                    enabled = DownloadRules.isHttpUrl(url) && !detecting,
-                    onClick = {
-                        detecting = true; status = "Inspecting source formats…"
-                        scope.launch {
-                            try {
-                                val info = withContext(Dispatchers.IO) { YoutubeDL.getInstance().getInfo(url.trim()) }
-                                title = info.title.orEmpty()
-                                formats = info.formats.orEmpty().mapNotNull { f ->
-                                    val id = f.formatId ?: return@mapNotNull null
-                                    val video = !f.vcodec.isNullOrBlank() && f.vcodec != "none"
-                                    val sound = !f.acodec.isNullOrBlank() && f.acodec != "none"
-                                    if (!video && !sound) return@mapNotNull null
-                                    val size = (if (f.fileSize > 0) f.fileSize else f.fileSizeApproximate).takeIf { it > 0 }?.let { bytes ->
-                                        String.format(java.util.Locale.US, "%.1f MB", bytes / 1048576.0)
-                                    } ?: "size unknown"
-                                    val kind = when { video && sound -> "Video + audio"; video -> "Video only"; else -> "Audio only" }
-                                    val resolution = if (f.height > 0) "${f.height}p" else f.formatNote ?: "audio"
-                                    val fps = if (f.fps > 0) " · ${f.fps} fps" else ""
-                                    val codecs = listOfNotNull(f.ext, f.vcodec?.takeUnless { it == "none" }, f.acodec?.takeUnless { it == "none" }).distinct().joinToString(" / ")
-                                    FormatChoice(id, "$resolution · $kind · $codecs$fps · $size", f.height, video, sound)
-                                }.distinctBy { it.id }.sortedWith(compareByDescending<FormatChoice> { it.height }.thenByDescending { it.hasAudio })
-                                if (formats.isEmpty()) status = "The source returned no selectable formats."
-                                else {
-                                    selectedFormat = formats.firstOrNull { it.hasVideo && it.hasAudio }?.id ?: formats.first().id
-                                    status = "Found ${formats.size} formats."
-                                    showFormatPicker = true
-                                }
-                            } catch (e: Exception) {
-                                status = "Could not inspect this link: ${e.message ?: "unsupported source"}"
-                            } finally { detecting = false }
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text(if (detecting) "Checking formats…" else "Detect available formats") }
-
-                if (title.isNotBlank()) Text(title, style = MaterialTheme.typography.titleMedium)
-                Text("Download type", style = MaterialTheme.typography.titleMedium)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    FilterChip(selected = !audio, onClick = {
-                        audio = false
-                        selectedFormat = formats.firstOrNull { it.hasVideo && it.hasAudio }?.id
-                            ?: formats.firstOrNull { it.hasVideo }?.id.orEmpty()
-                    }, label = { Text("Video") })
-                    Spacer(Modifier.width(8.dp))
-                    FilterChip(selected = audio, onClick = {
-                        audio = true
-                        selectedFormat = formats.firstOrNull { !it.hasVideo && it.hasAudio }?.id
-                            ?: formats.firstOrNull { it.hasAudio }?.id.orEmpty()
-                    }, label = { Text("Audio · MP3") })
-                }
-                if (formats.isNotEmpty()) {
-                    val selected = formats.firstOrNull { it.id == selectedFormat }
-                    OutlinedButton(onClick = { showFormatPicker = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (selected == null) "Choose source format" else "Format: ${selected.label}")
-                    }
-                    Text("Format list is read directly from the source. Some sources provide separate video and audio streams.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    Text("Detect formats to see every resolution, codec, frame rate and estimated size provided by this source.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-
-                Text("Trim (optional)", style = MaterialTheme.typography.titleMedium)
-                Text("Enter start and end times in whole seconds. Leave both empty for the full media.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(value = trimStart, onValueChange = { trimStart = it.filter(Char::isDigit) }, modifier = Modifier.weight(1f), label = { Text("Start (sec)") }, singleLine = true)
-                    OutlinedTextField(value = trimEnd, onValueChange = { trimEnd = it.filter(Char::isDigit) }, modifier = Modifier.weight(1f), label = { Text("End (sec)") }, singleLine = true)
-                }
-                Button(
-                    onClick = {
-                        val link = url.trim()
-                        val start = trimStart.toLongOrNull()
-                        val end = trimEnd.toLongOrNull()
-                        val invalidTrim = (trimStart.isNotBlank() || trimEnd.isNotBlank()) && (start == null || end == null || start < 0 || end <= start)
-                        if (!DownloadRules.isHttpUrl(link)) status = "Enter a valid http or https link."
-                        else if (invalidTrim) status = "End time must be greater than start time."
-                        else {
-                            val i = Intent(context, DownloadService::class.java).apply {
-                                putExtra(DownloadService.EXTRA_URL, link)
-                                putExtra(DownloadService.EXTRA_AUDIO, audio)
-                                putExtra(DownloadService.EXTRA_FORMAT_ID, selectedFormat)
-                                putExtra(DownloadService.EXTRA_TRIM_START, trimStart)
-                                putExtra(DownloadService.EXTRA_TRIM_END, trimEnd)
-                            }
-                            androidx.core.content.ContextCompat.startForegroundService(context, i)
-                            status = "Download started. Check the notification for progress."
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = DownloadRules.isHttpUrl(url)
-                ) { Icon(Icons.Default.Download, null); Spacer(Modifier.width(8.dp)); Text("Start download") }
-
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                    Text(status, Modifier.padding(16.dp))
-                }
-                HorizontalDivider()
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Recent downloads", style = MaterialTheme.typography.titleMedium)
-                    TextButton(onClick = { history = DownloadHistory.latest(context) }) { Text("Refresh") }
-                }
-                if (history.isEmpty()) {
-                    Text("Your download history will appear here.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    history.forEach { (historyUrl, historyStatus) ->
-                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                            Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                                Text(historyStatus, style = MaterialTheme.typography.labelLarge)
-                                Text(historyUrl, style = MaterialTheme.typography.bodySmall, maxLines = 2)
-                            }
-                        }
-                    }
-                }
-                HorizontalDivider()
-                Text("DRM-protected, private or unsupported sources may not be available. Download only content you have permission to save.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.Default.ContentPaste, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.paste_link))
             }
+
+            EngineStatus(state.engine, onRetry = viewModel::retryEngine)
+
+            Button(
+                enabled = DownloadRules.isHttpUrl(state.url) && !state.detecting && engineReady,
+                onClick = viewModel::detectFormats,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    stringResource(
+                        if (state.detecting) R.string.checking_formats
+                        else R.string.detect_formats
+                    )
+                )
+            }
+
+            if (state.title.isNotBlank()) {
+                Text(state.title, style = MaterialTheme.typography.titleMedium)
+            }
+
+            Text(
+                stringResource(R.string.download_type),
+                style = MaterialTheme.typography.titleMedium
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                FilterChip(
+                    selected = !state.audio,
+                    onClick = { viewModel.setAudio(false) },
+                    label = { Text(stringResource(R.string.video)) }
+                )
+                Spacer(Modifier.width(8.dp))
+                FilterChip(
+                    selected = state.audio,
+                    onClick = { viewModel.setAudio(true) },
+                    label = { Text(stringResource(R.string.audio_mp3)) }
+                )
+            }
+
+            if (state.formats.isNotEmpty()) {
+                val selected = state.formats.firstOrNull { it.id == state.selectedFormatId }
+                OutlinedButton(
+                    onClick = { viewModel.setShowFormatPicker(true) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        if (selected == null) stringResource(R.string.choose_source_format)
+                        else stringResource(
+                            R.string.format_prefix,
+                            viewModel.labelFor(selected)
+                        )
+                    )
+                }
+                Text(
+                    stringResource(R.string.formats_help),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                Text(
+                    stringResource(R.string.formats_empty_help),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Text(
+                stringResource(R.string.trim_title),
+                style = MaterialTheme.typography.titleMedium
+            )
+            Text(
+                stringResource(R.string.trim_help),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = state.trimStart,
+                    onValueChange = viewModel::setTrimStart,
+                    modifier = Modifier.weight(1f),
+                    label = { Text(stringResource(R.string.trim_start_label)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
+                OutlinedTextField(
+                    value = state.trimEnd,
+                    onValueChange = viewModel::setTrimEnd,
+                    modifier = Modifier.weight(1f),
+                    label = { Text(stringResource(R.string.trim_end_label)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
+            }
+
+            Button(
+                onClick = { viewModel.startDownload(context) },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = DownloadRules.isHttpUrl(state.url) &&
+                    state.engine !is EngineState.Failed
+            ) {
+                Icon(Icons.Default.Download, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.start_download))
+            }
+
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                )
+            ) {
+                Text(
+                    state.status,
+                    Modifier.padding(16.dp)
+                )
+            }
+
+            HorizontalDivider()
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    stringResource(R.string.recent_downloads),
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Row {
+                    TextButton(onClick = viewModel::refreshHistory) {
+                        Text(stringResource(R.string.refresh))
+                    }
+                    if (state.history.isNotEmpty()) {
+                        TextButton(onClick = viewModel::clearHistory) {
+                            Text(stringResource(R.string.clear))
+                        }
+                    }
+                }
+            }
+            if (state.history.isEmpty()) {
+                Text(
+                    stringResource(R.string.history_empty),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                state.history.forEach { entry ->
+                    HistoryCard(entry)
+                }
+            }
+
+            HorizontalDivider()
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stringResource(R.string.ytdlp_title),
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        state.ytDlpVersion,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (state.updatingYtDlp) {
+                    CircularProgressIndicator(
+                        Modifier.size(22.dp),
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    TextButton(onClick = viewModel::updateYtDlp) {
+                        Text(stringResource(R.string.ytdlp_update))
+                    }
+                }
+            }
+
+            Text(
+                stringResource(R.string.limits),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 
-    if (showFormatPicker) {
+    if (state.showFormatPicker) {
         AlertDialog(
-            onDismissRequest = { showFormatPicker = false },
-            title = { Text("Available source formats") },
+            onDismissRequest = { viewModel.setShowFormatPicker(false) },
+            title = { Text(stringResource(R.string.dialog_formats_title)) },
             text = {
-                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                    formats.filter { if (audio) it.hasAudio else it.hasVideo }.forEach { item ->
-                        TextButton(onClick = { selectedFormat = item.id; showFormatPicker = false }) {
+                LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                    val visible = state.formats.filter {
+                        if (state.audio) it.hasAudio else it.hasVideo
+                    }
+                    items(visible, key = { it.id }) { item ->
+                        TextButton(
+                            onClick = { viewModel.selectFormat(item.id) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             Column(Modifier.fillMaxWidth()) {
-                                Text(item.label, color = MaterialTheme.colorScheme.onSurface)
-                                Text("Format ID: ${item.id}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    viewModel.labelFor(item),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    stringResource(R.string.format_id, item.id),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showFormatPicker = false }) { Text("Close") } }
+            confirmButton = {
+                TextButton(onClick = { viewModel.setShowFormatPicker(false) }) {
+                    Text(stringResource(R.string.dialog_close))
+                }
+            }
         )
     }
 }
+
+@Composable
+private fun EngineStatus(state: EngineState, onRetry: () -> Unit) {
+    when (state) {
+        EngineState.Idle, EngineState.Initializing -> {
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                )
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Text(stringResource(R.string.engine_preparing))
+                }
+            }
+        }
+
+        is EngineState.Failed -> {
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer
+                )
+            ) {
+                Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                    Text(
+                        stringResource(R.string.engine_failed, state.message),
+                        color = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                    TextButton(onClick = onRetry) {
+                        Text(stringResource(R.string.engine_retry))
+                    }
+                }
+            }
+        }
+
+        EngineState.Ready -> Unit
+    }
+}
+
+@Composable
+private fun HistoryCard(entry: HistoryEntry) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        )
+    ) {
+        Column(Modifier.fillMaxWidth().padding(12.dp)) {
+            Text(entry.status, style = MaterialTheme.typography.labelLarge)
+            Text(
+                entry.url,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 2
+            )
+            if (entry.timeMillis > 0) {
+                Text(
+                    formatTimestamp(entry.timeMillis),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+private fun formatTimestamp(millis: Long): String =
+    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+        .format(Date(millis))

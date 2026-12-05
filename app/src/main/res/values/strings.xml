@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Video Downloader</string>
+
+    <string name="hero_title">Save media from the web</string>
+    <string name="hero_subtitle">Share a link to this app or paste it below. Detect the formats actually offered by the source before downloading.</string>
+    <string name="url_label">Video or audio URL</string>
+    <string name="url_placeholder">https://…</string>
+    <string name="paste_link">Paste link</string>
+    <string name="detect_formats">Detect available formats</string>
+    <string name="checking_formats">Checking formats…</string>
+
+    <string name="download_type">Download type</string>
+    <string name="video">Video</string>
+    <string name="audio_mp3">Audio · MP3</string>
+    <string name="choose_source_format">Choose source format</string>
+    <string name="format_prefix">Format: %1$s</string>
+    <string name="formats_help">Format list is read directly from the source. Some sources provide separate video and audio streams.</string>
+    <string name="formats_empty_help">Detect formats to see every resolution, codec, frame rate and estimated size provided by this source.</string>
+
+    <string name="trim_title">Trim (optional)</string>
+    <string name="trim_help">Enter start and end times in whole seconds. Leave both empty for the full media.</string>
+    <string name="trim_start_label">Start (sec)</string>
+    <string name="trim_end_label">End (sec)</string>
+    <string name="start_download">Start download</string>
+
+    <string name="recent_downloads">Recent downloads</string>
+    <string name="refresh">Refresh</string>
+    <string name="clear">Clear</string>
+    <string name="history_empty">Your download history will appear here.</string>
+    <string name="limits">DRM-protected, private or unsupported sources may not be available. Download only content you have permission to save.</string>
+
+    <string name="status_idle">Paste a link or share one from another app.</string>
+    <string name="status_shared_link_ready">Shared link ready. Detect formats or start the download.</string>
+    <string name="status_inspecting">Inspecting source formats…</string>
+    <plurals name="status_formats_found">
+        <item quantity="one">%1$d format found.</item>
+        <item quantity="other">%1$d formats found.</item>
+    </plurals>
+    <string name="status_no_formats">The source returned no selectable formats.</string>
+    <string name="status_inspect_timeout">Format inspection timed out.</string>
+    <string name="status_inspect_failed">Could not inspect this link: %1$s</string>
+    <string name="status_started">Download started. Check the notification for progress.</string>
+    <string name="status_updating_ytdlp">Downloading and verifying the latest yt-dlp release…</string>
+    <string name="status_update_failed">Update failed: %1$s</string>
+
+    <string name="error_invalid_url">Enter a valid https link.</string>
+    <string name="error_trim_range">End time must be greater than start time.</string>
+
+    <string name="engine_preparing">Preparing the media engine…</string>
+    <string name="engine_failed">Media engine failed to start: %1$s</string>
+    <string name="engine_retry">Retry</string>
+
+    <string name="ytdlp_title">yt-dlp engine</string>
+    <string name="ytdlp_bundled">Bundled release</string>
+    <string name="ytdlp_update">Update</string>
+
+    <string name="format_audio">audio</string>
+    <string name="format_unknown">unknown</string>
+    <string name="format_video_audio">Video + audio</string>
+    <string name="format_video_only">Video only</string>
+    <string name="format_audio_only">Audio only</string>
+    <string name="format_size_unknown">size unknown</string>
+    <string name="dialog_formats_title">Available source formats</string>
+    <string name="dialog_close">Close</string>
+    <string name="format_id">Format ID: %1$s</string>
+
+    <string name="notification_title">Video Downloader</string>
+    <string name="notification_channel_name">Downloads</string>
+    <string name="notification_channel_description">Download progress and completion status</string>
+    <string name="notification_queued">Added to download queue</string>
+    <string name="notification_starting">Starting download…</string>
+    <string name="notification_cancelling">Cancelling download…</string>
+    <string name="notification_cancelling_queued">Cancelling queued download…</string>
+    <string name="notification_progress">Downloading %1$d%%%2$s</string>
+    <string name="notification_eta"> · %1$ds left</string>
+    <string name="notification_saved">Saved in Downloads/VideoDownloader.</string>
+    <string name="notification_cancelled">Download cancelled.</string>
+    <string name="notification_failed">Download failed: %1$s</string>
+    <string name="notification_timeout">Download stopped: Android foreground-service time limit reached.</string>
+    <string name="notification_cancel">Cancel</string>
+    <string name="notification_retry">Retry</string>
+
+    <string name="error_storage_permission">Storage permission is required to save files on this Android version.</string>
+    <string name="error_temp_folder">Cannot create the temporary download folder.</string>
+    <string name="error_no_output">The media engine finished without producing an output file.</string>
+    <string name="error_media_store_entry">Android could not create the Downloads media entry.</string>
+    <string name="error_media_store_stream">Android could not open the Downloads output stream.</string>
+    <string name="error_media_store_publish">Android could not publish the completed download.</string>
+    <string name="error_legacy_folder">Cannot create Downloads/VideoDownloader.</string>
+</resources>

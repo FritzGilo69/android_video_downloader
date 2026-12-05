@@ -2,14 +2,16 @@ package com.fritzzz.videodownloader
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DownloadRulesTest {
-    @Test fun validatesOnlyAbsoluteHttpUrlsWithHosts() {
+    @Test fun validatesOnlyAbsoluteHttpsUrlsWithHosts() {
         assertTrue(DownloadRules.isHttpUrl("https://example.com/watch?v=1"))
-        assertTrue(DownloadRules.isHttpUrl("HTTP://example.com/video"))
+        assertTrue(DownloadRules.isHttpUrl("HTTPS://example.com/video"))
+        assertFalse(DownloadRules.isHttpUrl("http://example.com/video"))
         assertFalse(DownloadRules.isHttpUrl("ftp://example.com/file"))
         assertFalse(DownloadRules.isHttpUrl("https:///missing-host"))
         assertFalse(DownloadRules.isHttpUrl("not a url"))
@@ -19,6 +21,43 @@ class DownloadRulesTest {
         assertEquals("https://example.com/watch?v=1", DownloadRules.extractHttpUrl("Check this out: https://example.com/watch?v=1."))
         assertEquals("https://example.com/a", DownloadRules.extractHttpUrl("https://example.com/a)"))
         assertNull(DownloadRules.extractHttpUrl("No link in this message"))
+        assertNull(DownloadRules.extractHttpUrl("Insecure http://example.com/video is ignored"))
+    }
+
+    @Test fun historyUrlsDropQueriesFragmentsAndCredentials() {
+        assertEquals(
+            "https://example.com/watch",
+            DownloadRules.sanitizeForHistory("https://example.com/watch?v=secret&token=abc#fragment")
+        )
+        assertEquals(
+            "https://example.com:8443/path",
+            DownloadRules.sanitizeForHistory("https://user:pass@example.com:8443/path?q=1")
+        )
+        assertEquals("invalid link", DownloadRules.sanitizeForHistory("not a url"))
+    }
+
+    @Test fun formatSelectorPairsVideoOnlyStreamsWithAudio() {
+        assertEquals("bestvideo+bestaudio/best", DownloadRules.formatSelector("", false))
+        assertEquals("137+bestaudio/137", DownloadRules.formatSelector("137", false))
+        assertEquals("22", DownloadRules.formatSelector("22", true))
+        assertEquals("best", DownloadRules.formatSelector(" best ", true))
+    }
+
+    @Test fun tempFolderNameIsStableAndUrlSpecific() {
+        val a = DownloadRules.tempFolderName("https://example.com/a")
+        val b = DownloadRules.tempFolderName(" https://example.com/a ")
+        val c = DownloadRules.tempFolderName("https://example.com/b")
+        assertEquals(a, b)
+        assertNotEquals(a, c)
+        assertEquals(32, a.length)
+        assertTrue(a.matches(Regex("[0-9a-f]{32}")))
+    }
+
+    @Test fun friendlyErrorsKeepOnlyTheFirstMeaningfulLine() {
+        assertEquals("Unsupported URL", DownloadRules.friendlyErrorMessage("ERROR: Unsupported URL\nmore details"))
+        assertEquals("Unknown error", DownloadRules.friendlyErrorMessage(null))
+        assertEquals("Unknown error", DownloadRules.friendlyErrorMessage("   "))
+        assertEquals(240, DownloadRules.friendlyErrorMessage("x".repeat(500)).length)
     }
 
     @Test fun emptyTrimMeansFullDownload() {

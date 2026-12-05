@@ -1,15 +1,14 @@
 package com.fritzzz.videodownloader
 
 import android.app.Application
-import android.util.Log
-import com.yausername.youtubedl_android.YoutubeDL
-import com.yausername.youtubedl_android.YoutubeDLException
-import com.yausername.ffmpeg.FFmpeg
 
 class DownloaderApp : Application() {
- override fun onCreate() {
-  super.onCreate()
-  try { YoutubeDL.getInstance().init(this); FFmpeg.getInstance().init(this) }
-  catch (e: YoutubeDLException) { Log.e("VideoDownloader", "Media engine initialization failed", e) }
- }
+    override fun onCreate() {
+        super.onCreate()
+        // Mark downloads that belonged to a previous process as interrupted before
+        // any new work can overwrite the same history entry.
+        DownloadHistory.reconcileInterrupted(this)
+        // Extract Python/FFmpeg off the main thread; the UI observes EngineState.
+        MediaEngine.start(this)
+    }
 }

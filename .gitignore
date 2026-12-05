@@ -1,5 +1,6 @@
 *.iml
 .gradle/
+.kotlin/
 .idea/
 local.properties
 **/build/
@@ -7,3 +8,10 @@ local.properties
 captures/
 .externalNativeBuild/
 .cxx/
+emulator-evidence/
+
+# Release signing material must never be committed.
+keystore.properties
+*.jks
+*.keystore
+release.keystore

@@ -32,11 +32,13 @@ data class InspectedFormat(
     val videoCodec: String?,
     val audioCodec: String?,
     val sizeBytes: Long,
+    val bitrateKbps: Int,
     val note: String?
 )
 
 data class InspectedMedia(
     val title: String,
+    val durationSeconds: Long,
     val formats: List<InspectedFormat>
 )
 
@@ -117,12 +119,14 @@ object MediaEngine {
                     sizeBytes = format.optLong("filesize", 0L)
                         .takeIf { it > 0 }
                         ?: format.optLong("filesize_approx", 0L),
+                    bitrateKbps = format.optDouble("tbr", 0.0).toInt().coerceAtLeast(0),
                     note = format.stringOrNull("format_note")
                 )
             }
         }
         return InspectedMedia(
             title = json.stringOrNull("title").orEmpty(),
+            durationSeconds = json.optDouble("duration", 0.0).toLong().coerceAtLeast(0L),
             formats = formats
         )
     }

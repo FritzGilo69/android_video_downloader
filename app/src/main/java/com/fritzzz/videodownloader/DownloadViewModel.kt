@@ -28,6 +28,7 @@ data class FormatChoice(
     val videoCodec: String?,
     val audioCodec: String?,
     val sizeBytes: Long,
+    val bitrateKbps: Int,
     val hasVideo: Boolean,
     val hasAudio: Boolean,
     val note: String?
@@ -40,6 +41,7 @@ data class DownloaderUiState(
     val trimEnd: String = "",
     val status: String = "",
     val title: String = "",
+    val durationSeconds: Long = 0,
     val formats: List<FormatChoice> = emptyList(),
     val selectedFormatId: String = "",
     val showFormatPicker: Boolean = false,
@@ -94,6 +96,7 @@ class DownloadViewModel(
                 formats = emptyList(),
                 selectedFormatId = "",
                 title = "",
+                durationSeconds = 0,
                 showFormatPicker = false,
                 status = app.getString(R.string.status_shared_link_ready)
             )
@@ -109,6 +112,7 @@ class DownloadViewModel(
                 formats = emptyList(),
                 selectedFormatId = "",
                 title = "",
+                durationSeconds = 0,
                 showFormatPicker = false,
                 status = app.getString(R.string.status_idle)
             )
@@ -198,6 +202,7 @@ class DownloadViewModel(
                         videoCodec = format.videoCodec?.takeUnless { it == "none" },
                         audioCodec = format.audioCodec?.takeUnless { it == "none" },
                         sizeBytes = format.sizeBytes,
+                        bitrateKbps = format.bitrateKbps,
                         hasVideo = hasVideo,
                         hasAudio = hasAudio,
                         note = format.note
@@ -214,6 +219,7 @@ class DownloadViewModel(
                     _ui.update {
                         it.copy(
                             title = info.title,
+                            durationSeconds = info.durationSeconds,
                             formats = emptyList(),
                             selectedFormatId = "",
                             status = app.getString(R.string.status_no_formats)
@@ -226,6 +232,7 @@ class DownloadViewModel(
                     _ui.update {
                         it.copy(
                             title = info.title,
+                            durationSeconds = info.durationSeconds,
                             formats = choices,
                             selectedFormatId = selected,
                             showFormatPicker = true,

@@ -27,11 +27,8 @@ android {
         targetSdk = 36
         // Keep this higher than the legacy "New folder" checkout, which uses
         // the same applicationId and can otherwise overwrite the current UI.
-        versionCode = 5
-        versionName = "1.3.1"
-        targetSdk = 35
-        versionCode = 3
-        versionName = "1.0.2"
+        versionCode = 6
+        versionName = "1.3.2"
         ndk {
             // 32-bit x86 is not needed for current emulators or devices and only
             // inflates the package with another copy of the Python/FFmpeg payload.

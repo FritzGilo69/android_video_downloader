@@ -36,9 +36,26 @@ class DownloadRulesTest {
         assertEquals("invalid link", DownloadRules.sanitizeForHistory("not a url"))
     }
 
+    @Test fun storedSourceUrlsKeepQueryForResumeButDropCredentials() {
+        assertEquals(
+            "https://example.com/watch?v=1%2B2&sig=a%2Fb",
+            DownloadRules.sourceUrlForStorage(
+                "https://user:pass@example.com/watch?v=1%2B2&sig=a%2Fb"
+            )
+        )
+    }
+
     @Test fun formatSelectorPairsVideoOnlyStreamsWithAudio() {
         assertEquals("bestvideo+bestaudio/best", DownloadRules.formatSelector("", false))
+        assertEquals(
+            "bestvideo[height<=720]+bestaudio/best[height<=720]/best",
+            DownloadRules.formatSelector("", false, 720)
+        )
         assertEquals("137+bestaudio/137", DownloadRules.formatSelector("137", false))
+        assertEquals(
+            "137+bestaudio/137",
+            DownloadRules.formatSelector("137", false, 360)
+        )
         assertEquals("22", DownloadRules.formatSelector("22", true))
         assertEquals("best", DownloadRules.formatSelector(" best ", true))
     }
@@ -67,6 +84,77 @@ class DownloadRulesTest {
 
     @Test fun validTrimRangeIsParsed() {
         assertEquals(TrimRange(12, 90), DownloadRules.parseTrimRange("12", "90"))
+    }
+
+    @Test fun formattedMinutesAndHoursTrimRangesAreParsed() {
+        assertEquals(TrimRange(75, 165), DownloadRules.parseTrimRange("1:15", "02:45"))
+        assertEquals(TrimRange(3661, 3725), DownloadRules.parseTrimRange("1:01:01", "1:02:05"))
+        assertEquals("1:15", DownloadRules.formatSeconds(75))
+        assertEquals("1:01:05", DownloadRules.formatSeconds(3665))
+        assertNull(DownloadRules.parseTimeToSeconds("1:60"))
+        assertNull(DownloadRules.parseTimeToSeconds("1:60:00"))
+    }
+
+    @Test fun parsesFfmpegTrimAndYtdlpProgressLines() {
+        val range = TrimRange(30, 90)
+        val initialDetail = DownloadRules.buildTrimSummaryDetail(range, exactCut = false)
+        assertEquals("Clip 0:30–1:30 · Fast copy · Seeking to 0:30…", initialDetail)
+
+        val trimProgress = DownloadRules.parseMediaProgress(
+            line = "frame= 450 fps=120 q=-1.0 size= 2048kB time=00:00:30.00 bitrate= 559.2kbits/s speed=2.5x",
+            callbackProgress = 0f,
+            callbackEta = 0L,
+            trimRange = range
+        )
+        assertEquals(50, trimProgress.percent)
+        assertEquals(12L, trimProgress.etaSeconds)
+        assertEquals(2_048_000L, trimProgress.downloadedBytes)
+        assertEquals("Cutting clip", trimProgress.stageLabel)
+        assertTrue(trimProgress.isTrimming)
+        assertEquals("0:30 / 1:00 · 2.5x · 2.0 MB · 559.2kbits/s · 120 fps", trimProgress.detailSummary)
+
+        val liveDetail = DownloadRules.buildTrimSummaryDetail(range, exactCut = true, progress = trimProgress)
+        assertEquals("Clip 0:30–1:30 · Exact cut · 0:30 / 1:00 · 2.5x · 2.0 MB · 559.2kbits/s · 120 fps", liveDetail)
+
+        val ytdlpProgress = DownloadRules.parseMediaProgress(
+            line = "[download]  50.0% of   10.00MiB at    2.00MiB/s ETA 00:05",
+            callbackProgress = 50f,
+            callbackEta = 5L,
+            trimRange = null
+        )
+        assertEquals(50, ytdlpProgress.percent)
+        assertEquals(5L, ytdlpProgress.etaSeconds)
+        assertEquals(10_485_760L, ytdlpProgress.totalBytes)
+        assertEquals(5_242_880L, ytdlpProgress.downloadedBytes)
+        assertEquals(2_097_152L, ytdlpProgress.speedBytesPerSecond)
+        assertEquals("Downloading", ytdlpProgress.stageLabel)
+
+        val mergeProgress = DownloadRules.parseMediaProgress(
+            line = "[Merger] Merging formats into \"clip.mp4\"",
+            callbackProgress = -1f,
+            callbackEta = -1L,
+            trimRange = null
+        )
+        assertEquals("Merging streams", mergeProgress.stageLabel)
+
+        val audioProgress = DownloadRules.parseMediaProgress(
+            line = "[ExtractAudio] Destination: clip.mp3",
+            callbackProgress = -1f,
+            callbackEta = -1L,
+            trimRange = null
+        )
+        assertEquals("Converting audio", audioProgress.stageLabel)
+    }
+
+    @Test fun downloadStatusesClassifyActiveAndFailedCorrectly() {
+        assertTrue(DownloadStatuses.isActive(DownloadStatuses.QUEUED))
+        assertTrue(DownloadStatuses.isActive(DownloadStatuses.DOWNLOADING))
+        assertTrue(DownloadStatuses.isActive(DownloadStatuses.PAUSED))
+        assertTrue(DownloadStatuses.isActive(DownloadStatuses.INTERRUPTED))
+        assertFalse(DownloadStatuses.isActive(DownloadStatuses.COMPLETED))
+        assertFalse(DownloadStatuses.isActive(DownloadStatuses.CANCELLED))
+        assertFalse(DownloadStatuses.isActive("Failed: Network timeout"))
+        assertTrue(DownloadStatuses.isFailed("Failed: Network timeout"))
     }
 
     @Test fun partialTrimIsRejected() {
@@ -101,5 +189,12 @@ class DownloadRulesTest {
         assertEquals("clip (3).mp4", DownloadRules.uniqueFileName("clip.mp4") { it in existing })
         assertEquals("no-extension (1)", DownloadRules.uniqueFileName("no-extension") { it == "no-extension" })
         assertEquals("fresh.mp4", DownloadRules.uniqueFileName("fresh.mp4") { false })
+    }
+
+    @Test fun filenamesAreSafeAndPathTraversalCannotEscapeTheFolder() {
+        assertEquals("My video", DownloadRules.sanitizeFileName("../My:video"))
+        assertEquals("download", DownloadRules.sanitizeFileName("CON"))
+        assertEquals("", DownloadRules.sanitizeFileName("..."))
+        assertTrue(DownloadRules.sanitizeFileName("x".repeat(300)).length <= 180)
     }
 }

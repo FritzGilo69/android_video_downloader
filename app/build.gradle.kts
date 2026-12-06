@@ -25,8 +25,10 @@ android {
         applicationId = "com.fritzzz.videodownloader"
         minSdk = 24
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1.0"
+        // Keep this higher than the legacy "New folder" checkout, which uses
+        // the same applicationId and can otherwise overwrite the current UI.
+        versionCode = 4
+        versionName = "1.3.0"
         ndk {
             // 32-bit x86 is not needed for current emulators or devices and only
             // inflates the package with another copy of the Python/FFmpeg payload.
@@ -101,6 +103,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")
     implementation("androidx.core:core-ktx:1.18.0")
+    implementation("androidx.documentfile:documentfile:1.1.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")
     implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1")

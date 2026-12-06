@@ -1,6 +1,6 @@
 # Privacy policy
 
-Video Downloader processes media locally on your device.
+MyDownloader processes media locally on your device.
 
 ## What the app collects
 
@@ -13,20 +13,27 @@ identifiers.
 Network access is used only to:
 
 - fetch the media URL you explicitly provide, and
+- use the Internet Archive Advanced Search and Metadata APIs for the Movie
+  filter, and the bundled media engine for Audio searches, and
+- send a search query to DuckDuckGo for Web, Files, APK or EXE searches,
 - optionally download a yt-dlp update from GitHub after you tap **Update**.
 
 The app does not send your download history, device identifiers or usage data to
-the developer or to third parties.
+the developer or to third parties. Search providers receive only the query you
+submit in the Search tab.
 
 ## Data stored on the device
 
-- **Recent downloads:** scheme, host, port and path of the links you download.
-  Query strings, fragments and embedded credentials are removed. At most 50
-  entries are stored and you can clear them from the app.
-- **Download files:** saved to `Downloads/VideoDownloader` on your device.
+- **Recent downloads:** a display-safe URL plus the original source URL are
+  stored locally so resume, copy-link and redetect-for-redownload actions work.
+  Settings controls how many records are shown. History is cleared only from
+  Settings, or when you explicitly delete a history record together with its
+  downloaded file.
+- **Download files:** saved to `Downloads/MyDownloader` on your device, or to
+  the separate folders you choose for video, audio and files.
 - **Temporary files:** kept in app-specific storage while a download is in
-  progress, deleted after the file is published, and stale folders are removed
-  after seven days.
+  progress or paused, deleted after the file is published, and stale folders
+  are removed after seven days.
 - **Settings:** theme mode, default output (video or audio), auto-detect after
   sharing, and the last requested yt-dlp release tag. Stored only on this device.
 

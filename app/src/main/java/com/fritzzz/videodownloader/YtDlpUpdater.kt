@@ -22,9 +22,38 @@ object YtDlpUpdater {
     private const val PREFS = "ytdlp_update"
     private const val KEY_TAG = "tag"
     private const val KEY_NAME = "name"
+    private const val KEY_LATEST_TAG = "latest_tag"
+    private const val KEY_LATEST_NAME = "latest_name"
     private const val MAX_API_BYTES = 5L * 1024 * 1024
     private const val MAX_CHECKSUM_BYTES = 2L * 1024 * 1024
     private const val MAX_BINARY_BYTES = 100L * 1024 * 1024
+
+    data class UpdateCheck(
+        val latestTag: String,
+        val latestName: String,
+        val updateAvailable: Boolean
+    )
+
+    fun cachedUpdateAvailable(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val latest = prefs.getString(KEY_LATEST_TAG, null) ?: return false
+        return latest != prefs.getString(KEY_TAG, null)
+    }
+
+    suspend fun checkForUpdate(context: Context): UpdateCheck = withContext(Dispatchers.IO) {
+        val release = JSONObject(httpGetText(RELEASE_API, MAX_API_BYTES))
+        val latestTag = release.optString("tag_name").ifBlank { "unknown" }
+        val latestName = release.optString("name").ifBlank { latestTag }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+            putString(KEY_LATEST_TAG, latestTag)
+            putString(KEY_LATEST_NAME, latestName)
+        }
+        UpdateCheck(
+            latestTag = latestTag,
+            latestName = latestName,
+            updateAvailable = latestTag != installedTag(context)
+        )
+    }
 
     suspend fun update(context: Context): String = withContext(Dispatchers.IO) {
         val release = JSONObject(httpGetText(RELEASE_API, MAX_API_BYTES))
@@ -80,6 +109,8 @@ object YtDlpUpdater {
         prefs.edit {
             putString(KEY_TAG, tag)
             putString(KEY_NAME, name)
+            putString(KEY_LATEST_TAG, tag)
+            putString(KEY_LATEST_NAME, name)
         }
         "Updated yt-dlp to $name."
     }
@@ -195,7 +226,7 @@ object YtDlpUpdater {
             connectTimeout = 15_000
             readTimeout = 60_000
             instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "VideoDownloader")
+            setRequestProperty("User-Agent", "MyDownloader")
             setRequestProperty("Accept", "application/vnd.github+json")
             setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
         }

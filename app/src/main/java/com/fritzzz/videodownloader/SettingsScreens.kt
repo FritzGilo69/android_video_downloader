@@ -10,9 +10,11 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,17 +24,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -43,6 +45,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -80,15 +83,39 @@ private const val NOTICES_URL = "$REPOSITORY_URL/blob/main/THIRD_PARTY_NOTICES.m
 internal fun SettingsScreen(
     themeMode: ThemeMode,
     defaultAudio: Boolean,
+    defaultQuality: DefaultQuality,
     autoDetect: Boolean,
+    maxConcurrentDownloads: Int,
+    downloadParts: Int,
+    maxSpeedKbps: Int,
+    smartDownload: Boolean,
+    videoDestination: String,
+    audioDestination: String,
+    fileDestination: String,
     engine: EngineState,
     ytDlpVersion: String,
     updatingYtDlp: Boolean,
+    engineUpdateAvailable: Boolean,
+    engineUpdateStatus: String,
+    historyLimit: Int,
     historyCount: Int,
+    activeHistoryCount: Int,
     versionName: String,
     onThemeMode: (ThemeMode) -> Unit,
     onDefaultAudio: (Boolean) -> Unit,
+    onDefaultQuality: (DefaultQuality) -> Unit,
     onAutoDetect: (Boolean) -> Unit,
+    onMaxConcurrentDownloads: (Int) -> Unit,
+    onDownloadParts: (Int) -> Unit,
+    onMaxSpeedKbps: (Int) -> Unit,
+    onSmartDownload: (Boolean) -> Unit,
+    onHistoryLimit: (Int) -> Unit,
+    onChooseVideoFolder: () -> Unit,
+    onChooseAudioFolder: () -> Unit,
+    onChooseFileFolder: () -> Unit,
+    onResetVideoFolder: () -> Unit,
+    onResetAudioFolder: () -> Unit,
+    onResetFileFolder: () -> Unit,
     onClearHistory: () -> Unit,
     onUpdateEngine: () -> Unit,
     onOpenAbout: () -> Unit,
@@ -97,6 +124,7 @@ internal fun SettingsScreen(
     var showClearDialog by remember { mutableStateOf(false) }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
                 title = {
@@ -157,9 +185,19 @@ internal fun SettingsScreen(
                 item {
                     DownloadsCard(
                         defaultAudio = defaultAudio,
+                        defaultQuality = defaultQuality,
                         autoDetect = autoDetect,
+                        maxConcurrentDownloads = maxConcurrentDownloads,
+                        downloadParts = downloadParts,
+                        maxSpeedKbps = maxSpeedKbps,
+                        smartDownload = smartDownload,
                         onDefaultAudio = onDefaultAudio,
-                        onAutoDetect = onAutoDetect
+                        onDefaultQuality = onDefaultQuality,
+                        onAutoDetect = onAutoDetect,
+                        onMaxConcurrentDownloads = onMaxConcurrentDownloads,
+                        onDownloadParts = onDownloadParts,
+                        onMaxSpeedKbps = onMaxSpeedKbps,
+                        onSmartDownload = onSmartDownload
                     )
                 }
 
@@ -168,7 +206,17 @@ internal fun SettingsScreen(
                     SettingsSectionLabel(stringResource(R.string.section_storage))
                 }
                 item {
-                    StorageCard()
+                    StorageCard(
+                        videoDestination = videoDestination,
+                        audioDestination = audioDestination,
+                        fileDestination = fileDestination,
+                        onChooseVideoFolder = onChooseVideoFolder,
+                        onChooseAudioFolder = onChooseAudioFolder,
+                        onChooseFileFolder = onChooseFileFolder,
+                        onResetVideoFolder = onResetVideoFolder,
+                        onResetAudioFolder = onResetAudioFolder,
+                        onResetFileFolder = onResetFileFolder
+                    )
                 }
 
                 item {
@@ -180,6 +228,8 @@ internal fun SettingsScreen(
                         engine = engine,
                         ytDlpVersion = ytDlpVersion,
                         updating = updatingYtDlp,
+                        updateAvailable = engineUpdateAvailable,
+                        updateStatus = engineUpdateStatus,
                         onUpdate = onUpdateEngine
                     )
                 }
@@ -191,6 +241,9 @@ internal fun SettingsScreen(
                 item {
                     DataSettingsCard(
                         historyCount = historyCount,
+                        activeHistoryCount = activeHistoryCount,
+                        historyLimit = historyLimit,
+                        onHistoryLimit = onHistoryLimit,
                         onClear = { showClearDialog = true }
                     )
                 }
@@ -251,6 +304,7 @@ internal fun AboutScreen(
     val uriHandler = LocalUriHandler.current
 
     Scaffold(
+        contentWindowInsets = WindowInsets.navigationBars,
         topBar = {
             TopAppBar(
                 title = {
@@ -436,9 +490,19 @@ private fun ThemeCard(
 @Composable
 private fun DownloadsCard(
     defaultAudio: Boolean,
+    defaultQuality: DefaultQuality,
     autoDetect: Boolean,
+    maxConcurrentDownloads: Int,
+    downloadParts: Int,
+    maxSpeedKbps: Int,
+    smartDownload: Boolean,
     onDefaultAudio: (Boolean) -> Unit,
-    onAutoDetect: (Boolean) -> Unit
+    onDefaultQuality: (DefaultQuality) -> Unit,
+    onAutoDetect: (Boolean) -> Unit,
+    onMaxConcurrentDownloads: (Int) -> Unit,
+    onDownloadParts: (Int) -> Unit,
+    onMaxSpeedKbps: (Int) -> Unit,
+    onSmartDownload: (Boolean) -> Unit
 ) {
     SettingsCard {
         Column(
@@ -497,6 +561,44 @@ private fun DownloadsCard(
             HorizontalDivider(
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
             )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    stringResource(R.string.default_quality),
+                    style = MaterialTheme.typography.labelLarge
+                )
+                Text(
+                    stringResource(R.string.default_quality_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                DefaultQuality.entries.forEach { quality ->
+                    val selected = quality == defaultQuality
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { onDefaultQuality(quality) }
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = selected,
+                            onClick = { onDefaultQuality(quality) }
+                        )
+                        Text(
+                            qualityLabel(quality),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            }
+                        )
+                    }
+                }
+            }
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+            )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -515,38 +617,220 @@ private fun DownloadsCard(
                     onCheckedChange = onAutoDetect
                 )
             }
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+            )
+            QueueSettingsBlock(
+                maxConcurrentDownloads = maxConcurrentDownloads,
+                downloadParts = downloadParts,
+                maxSpeedKbps = maxSpeedKbps,
+                smartDownload = smartDownload,
+                onMaxConcurrentDownloads = onMaxConcurrentDownloads,
+                onDownloadParts = onDownloadParts,
+                onMaxSpeedKbps = onMaxSpeedKbps,
+                onSmartDownload = onSmartDownload
+            )
         }
     }
 }
 
 @Composable
-private fun StorageCard() {
-    SettingsCard {
-        Row(
-            Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                Icons.Default.Folder,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    stringResource(R.string.save_location),
-                    style = MaterialTheme.typography.labelLarge
+private fun QueueSettingsBlock(
+    maxConcurrentDownloads: Int,
+    downloadParts: Int,
+    maxSpeedKbps: Int,
+    smartDownload: Boolean,
+    onMaxConcurrentDownloads: (Int) -> Unit,
+    onDownloadParts: (Int) -> Unit,
+    onMaxSpeedKbps: (Int) -> Unit,
+    onSmartDownload: (Boolean) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            stringResource(R.string.queue_settings_title),
+            style = MaterialTheme.typography.labelLarge
+        )
+        Text(
+            stringResource(R.string.queue_settings_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            stringResource(R.string.queue_concurrent_title),
+            style = MaterialTheme.typography.labelMedium
+        )
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            AppSettings.MAX_CONCURRENT_DOWNLOAD_OPTIONS.forEachIndexed { index, option ->
+                SegmentedButton(
+                    selected = maxConcurrentDownloads == option,
+                    onClick = { onMaxConcurrentDownloads(option) },
+                    shape = SegmentedButtonDefaults.itemShape(
+                        index = index,
+                        count = AppSettings.MAX_CONCURRENT_DOWNLOAD_OPTIONS.size
+                    ),
+                    label = { Text(option.toString()) }
+                )
+            }
+        }
+        Text(
+            stringResource(R.string.queue_parts_title),
+            style = MaterialTheme.typography.labelMedium
+        )
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            AppSettings.DOWNLOAD_PART_OPTIONS.forEachIndexed { index, option ->
+                SegmentedButton(
+                    selected = downloadParts == option,
+                    onClick = { onDownloadParts(option) },
+                    shape = SegmentedButtonDefaults.itemShape(
+                        index = index,
+                        count = AppSettings.DOWNLOAD_PART_OPTIONS.size
+                    ),
+                    label = { Text(option.toString()) }
+                )
+            }
+        }
+        Text(
+            stringResource(R.string.queue_speed_title),
+            style = MaterialTheme.typography.labelMedium
+        )
+        AppSettings.MAX_SPEED_OPTIONS_KBPS.forEach { option ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { onMaxSpeedKbps(option) }
+                    .padding(vertical = 1.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RadioButton(
+                    selected = maxSpeedKbps == option,
+                    onClick = { onMaxSpeedKbps(option) }
                 )
                 Text(
-                    stringResource(R.string.save_location_value),
+                    if (option == 0) stringResource(R.string.queue_speed_unlimited)
+                    else stringResource(R.string.queue_speed_value, option),
                     style = MaterialTheme.typography.bodySmall
                 )
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
                 Text(
-                    stringResource(R.string.save_location_note),
-                    style = MaterialTheme.typography.labelSmall,
+                    stringResource(R.string.queue_smart_title),
+                    style = MaterialTheme.typography.labelMedium
+                )
+                Text(
+                    stringResource(R.string.queue_smart_desc),
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+            Switch(checked = smartDownload, onCheckedChange = onSmartDownload)
+        }
+    }
+}
+
+@Composable
+private fun StorageCard(
+    videoDestination: String,
+    audioDestination: String,
+    fileDestination: String,
+    onChooseVideoFolder: () -> Unit,
+    onChooseAudioFolder: () -> Unit,
+    onChooseFileFolder: () -> Unit,
+    onResetVideoFolder: () -> Unit,
+    onResetAudioFolder: () -> Unit,
+    onResetFileFolder: () -> Unit
+) {
+    val defaultFolder = stringResource(R.string.save_location_value)
+    SettingsCard {
+        Column(
+            Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            DestinationRow(
+                title = stringResource(R.string.video_save_location),
+                destination = videoDestination,
+                isCustom = videoDestination != defaultFolder,
+                onChoose = onChooseVideoFolder,
+                onReset = onResetVideoFolder
+            )
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+            )
+            DestinationRow(
+                title = stringResource(R.string.audio_save_location),
+                destination = audioDestination,
+                isCustom = audioDestination != defaultFolder,
+                onChoose = onChooseAudioFolder,
+                onReset = onResetAudioFolder
+            )
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+            )
+            DestinationRow(
+                title = stringResource(R.string.file_save_location),
+                destination = fileDestination,
+                isCustom = fileDestination != defaultFolder,
+                onChoose = onChooseFileFolder,
+                onReset = onResetFileFolder
+            )
+            Text(
+                stringResource(R.string.save_location_note),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun DestinationRow(
+    title: String,
+    destination: String,
+    isCustom: Boolean,
+    onChoose: () -> Unit,
+    onReset: () -> Unit
+) {
+    Row(verticalAlignment = Alignment.Top) {
+        Icon(
+            Icons.Default.Folder,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier
+                .padding(top = 2.dp)
+                .size(20.dp)
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.labelLarge)
+            Text(
+                destination,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Row {
+                OutlinedButton(
+                    onClick = onChoose,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.change_folder),
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+                if (isCustom) {
+                    TextButton(
+                        onClick = onReset,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                    ) {
+                        Text(
+                            stringResource(R.string.reset_folder),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
             }
         }
     }
@@ -557,15 +841,25 @@ private fun EngineSettingsCard(
     engine: EngineState,
     ytDlpVersion: String,
     updating: Boolean,
+    updateAvailable: Boolean,
+    updateStatus: String,
     onUpdate: () -> Unit
 ) {
     val status = when (engine) {
-        EngineState.Ready -> stringResource(R.string.engine_ready)
+        EngineState.Ready -> if (updateAvailable) {
+            stringResource(R.string.engine_update_available_short)
+        } else {
+            stringResource(R.string.engine_ready)
+        }
         is EngineState.Failed -> stringResource(R.string.engine_unavailable)
         else -> stringResource(R.string.engine_starting)
     }
     val statusColor = when (engine) {
-        EngineState.Ready -> Color(0xFF43A047)
+        EngineState.Ready -> if (updateAvailable) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            Color(0xFF43A047)
+        }
         is EngineState.Failed -> MaterialTheme.colorScheme.error
         else -> Color(0xFFFFA000)
     }
@@ -617,8 +911,11 @@ private fun EngineSettingsCard(
                     Spacer(Modifier.width(4.dp))
                     Text(
                         stringResource(
-                            if (updating) R.string.engine_update_in_progress
-                            else R.string.engine_check_update
+                            when {
+                                updating -> R.string.engine_update_in_progress
+                                updateAvailable -> R.string.engine_update_now
+                                else -> R.string.engine_check_update
+                            }
                         ),
                         style = MaterialTheme.typography.labelMedium
                     )
@@ -629,6 +926,17 @@ private fun EngineSettingsCard(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            if (updateStatus.isNotBlank()) {
+                Text(
+                    updateStatus,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (updateAvailable) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
+            }
         }
     }
 }
@@ -636,6 +944,9 @@ private fun EngineSettingsCard(
 @Composable
 private fun DataSettingsCard(
     historyCount: Int,
+    activeHistoryCount: Int,
+    historyLimit: Int,
+    onHistoryLimit: (Int) -> Unit,
     onClear: () -> Unit
 ) {
     SettingsCard {
@@ -665,10 +976,56 @@ private fun DataSettingsCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            TextButton(onClick = onClear, enabled = historyCount > 0) {
+            TextButton(
+                onClick = onClear,
+                enabled = historyCount > 0 && activeHistoryCount == 0
+            ) {
+                Text(stringResource(R.string.clear_history_short))
+            }
+        }
+        Column(
+            Modifier.padding(horizontal = 12.dp, vertical = 0.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                stringResource(R.string.history_limit_title),
+                style = MaterialTheme.typography.labelLarge
+            )
+            Text(
+                stringResource(R.string.history_limit_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            AppSettings.HISTORY_LIMIT_OPTIONS.forEach { limit ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { onHistoryLimit(limit) }
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(
+                        selected = historyLimit == limit,
+                        onClick = { onHistoryLimit(limit) }
+                    )
+                    Text(
+                        stringResource(R.string.history_limit_value, limit),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+            Text(
+                stringResource(R.string.history_clear_settings_only),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 12.dp)
+            )
+            if (activeHistoryCount > 0) {
                 Text(
-                    stringResource(R.string.clear_history_short),
-                    style = MaterialTheme.typography.labelMedium
+                    stringResource(R.string.history_clear_active),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(bottom = 12.dp)
                 )
             }
         }
@@ -707,7 +1064,7 @@ private fun AboutSettingsCard(
                 )
             }
             Icon(
-                Icons.Default.KeyboardArrowRight,
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(18.dp)
@@ -828,7 +1185,7 @@ private fun LinkRow(
             modifier = Modifier.weight(1f)
         )
         Icon(
-            Icons.Default.OpenInNew,
+            Icons.AutoMirrored.Filled.OpenInNew,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(16.dp)
@@ -887,5 +1244,16 @@ private fun themeDescription(mode: ThemeMode): String = stringResource(
         ThemeMode.System -> R.string.theme_system_desc
         ThemeMode.Light -> R.string.theme_light_desc
         ThemeMode.Dark -> R.string.theme_dark_desc
+    }
+)
+
+@Composable
+private fun qualityLabel(quality: DefaultQuality): String = stringResource(
+    when (quality) {
+        DefaultQuality.BestAvailable -> R.string.quality_best
+        DefaultQuality.UpTo1080 -> R.string.quality_1080
+        DefaultQuality.UpTo720 -> R.string.quality_720
+        DefaultQuality.UpTo480 -> R.string.quality_480
+        DefaultQuality.UpTo360 -> R.string.quality_360
     }
 )

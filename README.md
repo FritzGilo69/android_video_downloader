@@ -1,4 +1,4 @@
-# Video Downloader
+# MyDownloader
 
 A native Android downloader built with Kotlin, Jetpack Compose, yt-dlp and FFmpeg.
 Everything runs on-device: links are handed to the bundled yt-dlp engine, merged
@@ -12,14 +12,58 @@ with FFmpeg when needed, and published to the public Downloads collection.
 - Pick a source format. Video-only streams are automatically paired with the best
   audio stream; streams that already contain audio are used as-is.
 - Download video, or extract audio as MP3.
+- Download arbitrary HTTPS files with a user-editable filename and HTTP range
+  resume support.
+- Choose a default video quality: best available, or a maximum of 1080p, 720p,
+  480p or 360p.
+- Audio selects the highest available source quality, converts to MP3 and keeps
+  embedded artwork and metadata when available.
 - Optional start/end trimming in whole seconds.
-- Serialized download queue with progress, cancel and retry actions.
-- Resume partial transfers with yt-dlp `--continue`.
-- Save to `Downloads/VideoDownloader` through MediaStore on Android 10+ and the
-  legacy public Downloads folder on Android 7–9.
+- Dedicated Search tab with All, Movie, Audio, Files, APK, EXE and Web filters;
+  results expose type, extension, size, duration, dimensions, FPS and bitrate
+  when the provider supplies them, plus Preview and Download actions. Movie
+  search uses direct open-license/public-domain video files from Internet Archive,
+  not YouTube search results.
+- Compact Downloads tab with search, date range, type and status filters
+  and a count badge; Settings controls how many recent records are shown.
+- Download queue with live progress, pause, resume, cancel, retry,
+  play/open, show-in-explorer, share, copy-link, redetect-for-redownload and
+  delete-history-plus-file actions.
+- Parallel download queue with Queue/Finished tabs. Settings control the number
+  of simultaneous downloads, media fragment parts, maximum bandwidth and Smart
+  Download behavior.
+- Detected media gets a direct preview player, complete source/format details,
+  labeled start/end trim flags, selected-duration feedback and video resolution
+  limits. File links get a type/size preview before download.
+- Resume partial transfers with yt-dlp `--continue` or HTTP Range requests,
+  including after an app restart.
+- Save to `Downloads/MyDownloader` by default through MediaStore on Android
+  10+ and the legacy public Downloads folder on Android 7–9. Settings can choose
+  separate video, audio and arbitrary-file folders using Android's persisted folder picker.
 - Update yt-dlp from GitHub releases with SHA-256 verification before installation.
-- Sanitized, capped download history and automatic interruption reconciliation.
+- Sanitized download history with a user-selected visible count and automatic
+  interruption reconciliation; history is only cleared from Settings.
+- Preflight free-space checks before media and large-file transfers.
 - No accounts, no analytics, no telemetry.
+
+## Download settings
+
+Use the bottom navigation to switch between Home, Downloads and Settings. The
+Downloads tab keeps the growing history out of the download form and provides
+search, status filters and refresh. Search uses the bundled yt-dlp engine for
+media and DuckDuckGo for web/file discovery. Open Settings from
+the gear icon or the Settings tab. Under Downloads, choose the default output
+type and default video quality. Under Storage, choose separate folders for video,
+audio and files; the app keeps access to those folders using Android's persisted
+Storage Access Framework permission. Choosing “Use default” returns that media
+type to `Downloads/MyDownloader`. Settings also controls the visible history
+count and is the only place to clear history.
+
+The default quality is **Best available**. If a source has already been
+inspected, the app selects the highest compatible source at or below the chosen
+limit (preferring a stream that already includes audio). If no format was
+inspected, the download service applies the same limit to yt-dlp's automatic
+video selector. An explicitly selected format always takes precedence.
 
 ## Requirements
 
@@ -75,7 +119,7 @@ CI can sign release bundles when these repository secrets are present:
 | `DownloadService.kt` | Foreground `dataSync` service, serialized queue, notifications, retry/resume, MediaStore publishing. |
 | `YtDlpUpdater.kt` | Downloads the latest yt-dlp release, verifies its SHA-256 digest and installs it atomically. |
 | `DownloadRules.kt` | Pure URL, format, filename and error-handling rules. |
-| `DownloadHistory.kt` | Sanitized, capped recent-download storage. |
+| `DownloadHistory.kt` | Sanitized recent-download storage and visible history limit. |
 
 Technical choices:
 
@@ -99,9 +143,12 @@ Technical choices:
   advertising SDK.
 - Network access is used only for the media URL you provide and for optional yt-dlp
   updates from `api.github.com`/GitHub release assets.
-- History stores only scheme, host, port and path; query strings, fragments and
-  embedded credentials are removed. At most 50 entries are kept.
-- Temporary files live in app-specific external storage, are deleted after
+- History stores a display-safe URL plus the original source URL locally so
+  resume, copy-link and redetect-for-redownload actions work. The visible count
+  is configurable in Settings; records are only removed when history is cleared
+  there or when the user deletes a history record together with its file.
+- Temporary files live in app-specific external storage, are retained for pause/
+  resume and deleted after
   publishing, and stale folders are cleaned after seven days.
 
 See [PRIVACY.md](PRIVACY.md) for the full policy.

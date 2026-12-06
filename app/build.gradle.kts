@@ -27,8 +27,8 @@ android {
         targetSdk = 36
         // Keep this higher than the legacy "New folder" checkout, which uses
         // the same applicationId and can otherwise overwrite the current UI.
-        versionCode = 4
-        versionName = "1.3.0"
+        versionCode = 5
+        versionName = "1.3.1"
         targetSdk = 35
         versionCode = 3
         versionName = "1.0.2"

@@ -29,6 +29,9 @@ android {
         // the same applicationId and can otherwise overwrite the current UI.
         versionCode = 4
         versionName = "1.3.0"
+        targetSdk = 35
+        versionCode = 3
+        versionName = "1.0.2"
         ndk {
             // 32-bit x86 is not needed for current emulators or devices and only
             // inflates the package with another copy of the Python/FFmpeg payload.

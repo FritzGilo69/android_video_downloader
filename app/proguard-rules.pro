@@ -10,3 +10,10 @@
 -keep class com.yausername.youtubedl_android.YoutubeDL { *; }
 -keep class com.yausername.youtubedl_android.YoutubeDLRequest { *; }
 -keep class com.yausername.ffmpeg.FFmpeg { *; }
+
+# Apache Commons Compress instantiates extra-field handlers reflectively.
+# R8 previously turned AsiExtraField into a non-concrete class, which made the
+# packaged Python/yt-dlp runtime fail with "class ... is not a concrete class"
+# during YoutubeDL.init(). Keep the whole implementation to avoid that.
+-keep class org.apache.commons.compress.** { *; }
+-dontwarn org.apache.commons.compress.**

@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Keep Apache Commons Compress intact for R8 release builds; minification had
+  made `AsiExtraField` non-concrete, so `YoutubeDL.init()` failed and the Home
+  header stayed on “Preparing…” forever.
+- Treat engine initialization failures (`Error`/`ExceptionInInitializerError`)
+  as failed instead of leaving the UI stuck in the initializing state.
 - Publish exactly one media output per download instead of copying every matching
   file while recording an arbitrary first entry.
 - Fail safely when a resumed HTTP download cannot rename its partial file, instead
@@ -24,6 +29,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Removed the Internet Search tab and its web/Media providers; the app is now
+  focused exclusively on downloading links you share or paste.
+- Removed the duplicate Settings gear in the Home top bar; the Settings bottom
+  tab is the single entry point.
 - Version metadata moved to `version.properties`; dependencies moved to
   `gradle/libs.versions.toml`.
 - GitHub Actions are pinned to commit SHAs, and tag pushes publish verified,

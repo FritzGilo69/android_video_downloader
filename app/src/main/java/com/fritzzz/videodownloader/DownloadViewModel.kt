@@ -25,7 +25,6 @@ import java.util.UUID
 
 enum class AppScreen {
     Home,
-    Search,
     Downloads,
     Settings,
     About
@@ -87,17 +86,11 @@ class DownloadViewModel(
 ) : AndroidViewModel(application) {
     private val app: Application = application
     private var detectJob: Job? = null
-    private var searchJob: Job? = null
     private var inspectProcessId: String? = null
-    private var searchProcessId: String? = null
-    private var pendingSearchDownload = false
     private val resetAfterCompletion = mutableSetOf<String>()
 
     private val _screen = MutableStateFlow(AppScreen.Home)
     val screen: StateFlow<AppScreen> = _screen.asStateFlow()
-
-    private val _search = MutableStateFlow(SearchUiState())
-    val search: StateFlow<SearchUiState> = _search.asStateFlow()
 
     private val _ui = MutableStateFlow(
         DownloaderUiState(
@@ -149,101 +142,9 @@ class DownloadViewModel(
     fun navigateBack() {
         _screen.value = when (_screen.value) {
             AppScreen.Home -> AppScreen.Home
-            AppScreen.Search -> AppScreen.Home
             AppScreen.Downloads -> AppScreen.Home
             AppScreen.Settings -> AppScreen.Home
             AppScreen.About -> AppScreen.Settings
-        }
-    }
-
-    fun setSearchQuery(value: String) {
-        _search.update { it.copy(query = value, error = "") }
-    }
-
-    fun setSearchKind(kind: SearchKind) {
-        searchJob?.cancel()
-        searchProcessId?.let(MediaEngine::cancel)
-        searchProcessId = null
-        _search.update {
-            it.copy(kind = kind, results = emptyList(), hasSearched = false, error = "")
-        }
-    }
-
-    fun setSearchFilter(filter: SearchFilter) {
-        searchJob?.cancel()
-        searchProcessId?.let(MediaEngine::cancel)
-        searchProcessId = null
-        _search.update {
-            it.copy(filter = filter, results = emptyList(), hasSearched = false, error = "")
-        }
-    }
-
-    fun searchInternet() {
-        val query = _search.value.query.trim()
-        if (query.isBlank()) {
-            _search.update { it.copy(error = app.getString(R.string.search_empty_query)) }
-            return
-        }
-        searchJob?.cancel()
-        searchProcessId?.let(MediaEngine::cancel)
-        val processId = "search-${System.nanoTime()}"
-        searchProcessId = processId
-        searchJob = viewModelScope.launch {
-            _search.update { it.copy(searching = true, error = "", hasSearched = true) }
-            try {
-                val results = SearchEngine.search(
-                    app,
-                    query,
-                    _search.value.filter,
-                    processId
-                )
-                if (searchProcessId == processId) {
-                    _search.update { it.copy(results = results) }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                if (searchProcessId == processId) {
-                    _search.update {
-                        it.copy(error = DownloadRules.friendlyErrorMessage(e.message, app.getString(R.string.error_unknown)))
-                    }
-                }
-            } finally {
-                if (searchProcessId == processId) {
-                    searchProcessId = null
-                    _search.update { it.copy(searching = false) }
-                }
-            }
-        }
-    }
-
-    fun useSearchResult(result: SearchResult) {
-        if (!DownloadRules.isHttpUrl(result.url)) return
-        pendingSearchDownload = false
-        applyIncoming(result.url)
-        prepareSearchResultMode(result)
-        navigateTo(AppScreen.Home)
-        if (AppSettings.autoDetect.value) detectFormats(openPicker = false)
-    }
-
-    fun downloadSearchResult(result: SearchResult) {
-        if (!DownloadRules.isHttpUrl(result.url)) return
-        pendingSearchDownload = true
-        applyIncoming(result.url)
-        prepareSearchResultMode(result)
-        detectFormats(openPicker = false)
-        navigateTo(AppScreen.Downloads)
-    }
-
-    private fun prepareSearchResultMode(result: SearchResult) {
-        when (result.type) {
-            SearchResultType.Audio -> setAudio(true)
-            SearchResultType.Video -> setAudio(false)
-            SearchResultType.File,
-            SearchResultType.Apk,
-            SearchResultType.Exe -> setFileMode(true)
-            SearchResultType.Web,
-            SearchResultType.Unknown -> Unit
         }
     }
 
@@ -278,7 +179,6 @@ class DownloadViewModel(
     }
 
     fun onUrlChange(value: String) {
-        pendingSearchDownload = false
         cancelInspection()
         savedStateHandle[KEY_URL] = value
         savedStateHandle[KEY_FILE_NAME] = ""
@@ -727,11 +627,6 @@ class DownloadViewModel(
                 if (inspectProcessId == processId) {
                     inspectProcessId = null
                     _ui.update { it.copy(detecting = false) }
-                    if (pendingSearchDownload) {
-                        val detected = _ui.value.detectedMode != null
-                        pendingSearchDownload = false
-                        if (detected) startDownload(app)
-                    }
                 }
             }
         }
@@ -980,8 +875,6 @@ class DownloadViewModel(
     override fun onCleared() {
         detectJob?.cancel()
         inspectProcessId?.let { runCatching { YoutubeDL.getInstance().destroyProcessById(it) } }
-        searchJob?.cancel()
-        searchProcessId?.let(MediaEngine::cancel)
         super.onCleared()
     }
 

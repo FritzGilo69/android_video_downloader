@@ -273,7 +273,6 @@ private fun DownloaderApp(viewModel: DownloadViewModel) {
         AppSystemBars(dark = dark)
 
         val state by viewModel.ui.collectAsStateWithLifecycle()
-        val searchState by viewModel.search.collectAsStateWithLifecycle()
         val screen by viewModel.screen.collectAsStateWithLifecycle()
         val context = LocalContext.current
         @Suppress("DEPRECATION")
@@ -347,17 +346,7 @@ private fun DownloaderApp(viewModel: DownloadViewModel) {
                     AppScreen.Home -> DownloaderScreen(
                         state = state,
                         viewModel = viewModel,
-                        onOpenSettings = { viewModel.navigateTo(AppScreen.Settings) },
                         onOpenDownloads = { viewModel.navigateTo(AppScreen.Downloads) }
-                    )
-
-                    AppScreen.Search -> SearchScreen(
-                        state = searchState,
-                        onQueryChange = viewModel::setSearchQuery,
-                        onFilterChange = viewModel::setSearchFilter,
-                        onSearch = viewModel::searchInternet,
-                        onPreview = viewModel::useSearchResult,
-                        onDownload = viewModel::downloadSearchResult
                     )
 
                     AppScreen.Downloads -> DownloadsScreen(
@@ -487,12 +476,6 @@ private fun AppNavigation(
                 }
             },
             label = { Text(stringResource(R.string.tab_downloads)) }
-        )
-        NavigationBarItem(
-            selected = screen == AppScreen.Search,
-            onClick = { onSelect(AppScreen.Search) },
-            icon = { Icon(Icons.Default.Search, contentDescription = null) },
-            label = { Text(stringResource(R.string.tab_search)) }
         )
         NavigationBarItem(
             selected = screen == AppScreen.Settings,
@@ -640,7 +623,6 @@ private fun compactTypography(): Typography = Typography(
 private fun DownloaderScreen(
     state: DownloaderUiState,
     viewModel: DownloadViewModel,
-    onOpenSettings: () -> Unit,
     onOpenDownloads: () -> Unit
 ) {
     @Suppress("DEPRECATION")
@@ -720,16 +702,7 @@ private fun DownloaderScreen(
                             }
                         }
                     },
-                    actions = {
-                        IconButton(onClick = onOpenSettings) {
-                            Icon(
-                                Icons.Default.Settings,
-                                contentDescription = stringResource(R.string.settings_open),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
+                    actions = {}
                 )
                 if (state.engine is EngineState.Idle ||
                     state.engine is EngineState.Initializing
@@ -2549,278 +2522,6 @@ private fun EngineFailureBanner(message: String, onRetry: () -> Unit) {
             }
         }
     }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SearchScreen(
-    state: SearchUiState,
-    onQueryChange: (String) -> Unit,
-    onFilterChange: (SearchFilter) -> Unit,
-    onSearch: () -> Unit,
-    onPreview: (SearchResult) -> Unit,
-    onDownload: (SearchResult) -> Unit
-) {
-    Scaffold(
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            stringResource(R.string.search_title),
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Text(
-                            stringResource(R.string.search_subtitle),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            )
-        }
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(
-                start = 12.dp,
-                end = 12.dp,
-                top = 8.dp,
-                bottom = 20.dp
-            ),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            item {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OutlinedTextField(
-                        value = state.query,
-                        onValueChange = onQueryChange,
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                        label = { Text(stringResource(R.string.search_query)) },
-                        leadingIcon = {
-                            Icon(Icons.Default.Search, contentDescription = null)
-                        },
-                        shape = RoundedCornerShape(10.dp),
-                        textStyle = MaterialTheme.typography.bodyMedium
-                    )
-                    Button(
-                        onClick = onSearch,
-                        enabled = state.query.isNotBlank() && !state.searching,
-                        contentPadding = PaddingValues(horizontal = 13.dp)
-                    ) {
-                        Text(stringResource(R.string.search_action))
-                    }
-                }
-            }
-            item {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    SearchFilter.entries.forEach { filter ->
-                        FilterChip(
-                            selected = state.filter == filter,
-                            onClick = { onFilterChange(filter) },
-                            label = {
-                                Text(
-                                    searchFilterLabel(filter),
-                                    style = MaterialTheme.typography.labelMedium
-                                )
-                            }
-                        )
-                    }
-                }
-            }
-            if (state.searching) {
-                item {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
-                }
-            }
-            if (state.error.isNotBlank()) {
-                item {
-                    Text(
-                        state.error,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            }
-            if (!state.searching && state.hasSearched && state.results.isEmpty() &&
-                state.error.isBlank()
-            ) {
-                item {
-                    Text(
-                        stringResource(R.string.search_no_results),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 12.dp)
-                    )
-                }
-            }
-            items(state.results, key = { it.id }) { result ->
-                SearchResultRow(result, onPreview, onDownload)
-            }
-            if (!state.hasSearched) {
-                item {
-                    Text(
-                        stringResource(R.string.search_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 12.dp)
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SearchResultRow(
-    result: SearchResult,
-    onPreview: (SearchResult) -> Unit,
-    onDownload: (SearchResult) -> Unit
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
-        Column(
-            Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            Row(verticalAlignment = Alignment.Top) {
-                Icon(
-                    searchResultIcon(result.type),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .padding(top = 2.dp)
-                        .size(22.dp)
-                )
-                Spacer(Modifier.width(9.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        result.title,
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    val details = listOf(
-                        searchResultTypeLabel(result.type),
-                        result.extension.takeIf { it.isNotBlank() }?.uppercase(Locale.US),
-                        formatSize(result.sizeBytes) ?: stringResource(R.string.search_size_unknown),
-                        result.durationSeconds.takeIf { it > 0L }?.let(::formatDuration),
-                        if (result.width > 0 && result.height > 0) {
-                            "${result.width}×${result.height}"
-                        } else null,
-                        result.fps.takeIf { it > 0 }?.let { "$it fps" },
-                        result.bitrateKbps.takeIf { it > 0 }?.let {
-                            stringResource(R.string.format_bitrate, it)
-                        },
-                        result.licenseLabel.takeIf { it.isNotBlank() }
-                    ).filterNotNull().joinToString(" · ")
-                    Text(
-                        details,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        listOfNotNull(
-                            result.source.takeIf { it.isNotBlank() },
-                            result.subtitle.takeIf { it.isNotBlank() },
-                            hostOf(result.url).takeIf { it.isNotBlank() }
-                        ).distinct().joinToString(" · "),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextButton(
-                    onClick = { onPreview(result) },
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                ) {
-                    Icon(
-                        Icons.Default.PlayArrow,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.search_preview))
-                }
-                TextButton(
-                    onClick = { onDownload(result) },
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                ) {
-                    Icon(
-                        Icons.Default.Download,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.search_download))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun searchFilterLabel(filter: SearchFilter): String = stringResource(
-    when (filter) {
-        SearchFilter.All -> R.string.search_filter_all
-        SearchFilter.Movie -> R.string.search_filter_movie
-        SearchFilter.Audio -> R.string.search_filter_audio
-        SearchFilter.Files -> R.string.search_filter_files
-        SearchFilter.Apk -> R.string.search_filter_apk
-        SearchFilter.Exe -> R.string.search_filter_exe
-        SearchFilter.Web -> R.string.search_filter_web
-    }
-)
-
-@Composable
-private fun searchResultTypeLabel(type: SearchResultType): String = stringResource(
-    when (type) {
-        SearchResultType.Video -> R.string.search_type_movie
-        SearchResultType.Audio -> R.string.search_type_audio
-        SearchResultType.File -> R.string.search_type_file
-        SearchResultType.Apk -> R.string.search_type_apk
-        SearchResultType.Exe -> R.string.search_type_exe
-        SearchResultType.Web -> R.string.search_type_web
-        SearchResultType.Unknown -> R.string.search_type_unknown
-    }
-)
-
-private fun searchResultIcon(type: SearchResultType) = when (type) {
-    SearchResultType.Video -> Icons.Default.Movie
-    SearchResultType.Audio -> Icons.Default.MusicNote
-    SearchResultType.File,
-    SearchResultType.Apk,
-    SearchResultType.Exe,
-    SearchResultType.Web,
-    SearchResultType.Unknown -> Icons.Default.Description
 }
 
 private enum class HistoryFilter {

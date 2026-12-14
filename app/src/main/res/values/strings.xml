@@ -58,32 +58,7 @@
     <string name="recent_downloads">Recent downloads</string>
     <string name="tab_home">Home</string>
     <string name="tab_downloads">Downloads</string>
-    <string name="tab_search">Search</string>
     <string name="tab_settings">Settings</string>
-    <string name="search_title">Search internet</string>
-    <string name="search_subtitle">Find open movies, media, files or web pages, then send a result to Home</string>
-    <string name="search_query">Search anything</string>
-    <string name="search_action">Search</string>
-    <string name="search_filter_all">All</string>
-    <string name="search_filter_movie">Movie</string>
-    <string name="search_filter_audio">Audio</string>
-    <string name="search_filter_files">Files</string>
-    <string name="search_filter_apk">APK</string>
-    <string name="search_filter_exe">EXE</string>
-    <string name="search_filter_web">Web</string>
-    <string name="search_type_movie">Movie / video</string>
-    <string name="search_type_audio">Audio</string>
-    <string name="search_type_file">File</string>
-    <string name="search_type_apk">Android package</string>
-    <string name="search_type_exe">Windows executable</string>
-    <string name="search_type_web">Web page</string>
-    <string name="search_type_unknown">Unknown type</string>
-    <string name="search_size_unknown">size unknown</string>
-    <string name="search_preview">Preview</string>
-    <string name="search_download">Download</string>
-    <string name="search_empty_query">Enter something to search for.</string>
-    <string name="search_no_results">No results found. Try a different query.</string>
-    <string name="search_hint">Movie search uses Internet Archive open-license/public-domain metadata instead of YouTube. Preview in Home or download a result; unknown size means the repository did not publish it.</string>
     <string name="downloads_title">Downloads</string>
     <string name="downloads_subtitle">Search and manage your download history</string>
     <string name="downloads_queue">Queue</string>
@@ -184,11 +159,10 @@
 
     <string name="ytdlp_title">Media engine</string>
     <string name="ytdlp_bundled">Bundled release</string>
-    <string name="about_privacy">Local downloads · web search uses DuckDuckGo</string>
+    <string name="about_privacy">Local downloads · everything stays on device</string>
 
     <string name="settings_title">Settings</string>
     <string name="settings_subtitle">Appearance, downloads and storage</string>
-    <string name="settings_open">Settings</string>
     <string name="settings_footer">Changes apply immediately and are stored on this device.</string>
     <string name="back">Back</string>
 

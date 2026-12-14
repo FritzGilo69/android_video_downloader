@@ -4,6 +4,7 @@ import android.content.Context
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -81,10 +82,11 @@ object MediaEngine {
                 }
                 initialized = true
                 _state.value = EngineState.Ready
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                if (e is CancellationException) throw e
                 _state.value = EngineState.Failed(
                     DownloadRules.friendlyErrorMessage(
-                        e.message,
+                        e.message ?: e::class.java.simpleName,
                         context.getString(R.string.error_unknown)
                     )
                 )
@@ -116,94 +118,6 @@ object MediaEngine {
             }
             val response = YoutubeDL.getInstance().execute(request, processId, false)
             parseInfo(response.out)
-        }
-    }
-
-    suspend fun searchMedia(
-        context: Context,
-        query: String,
-        processId: String,
-        filter: SearchFilter = SearchFilter.All
-    ): List<SearchResult> {
-        ensureInitialized(context)
-        return withContext(Dispatchers.IO) {
-            val request = YoutubeDLRequest("ytsearch20:$query").apply {
-                addOption("--cache-dir", cacheDir(context).absolutePath)
-                addOption("--flat-playlist")
-                addOption("--playlist-end", 20)
-                addOption("--dump-single-json")
-                addOption("--skip-download")
-                addOption("--no-warnings")
-                addOption("--ignore-errors")
-                addOption("--socket-timeout", 20)
-                addOption("--retries", 1)
-            }
-            val response = YoutubeDL.getInstance().execute(request, processId, false)
-            val root = JSONObject(response.out)
-            val entries = root.optJSONArray("entries") ?: JSONArray()
-            buildList {
-                for (index in 0 until entries.length()) {
-                    val item = entries.optJSONObject(index) ?: continue
-                    val rawUrl = item.stringOrNull("webpage_url")
-                        ?: item.stringOrNull("original_url")
-                        ?: item.stringOrNull("url")
-                        ?: continue
-                    val url = if (rawUrl.startsWith("http")) {
-                        rawUrl
-                    } else {
-                        "https://www.youtube.com/watch?v=$rawUrl"
-                    }
-                    val title = item.stringOrNull("title") ?: continue
-                    val extension = item.stringOrNull("ext").orEmpty()
-                    val mimeType = item.stringOrNull("mime_type")
-                        ?: item.stringOrNull("mime").orEmpty()
-                    val width = item.optInt("width", 0).coerceAtLeast(0)
-                    val height = item.optInt("height", 0).coerceAtLeast(0)
-                    val fps = item.optDouble("fps", 0.0).toInt().coerceAtLeast(0)
-                    val hasVideo = height > 0 || width > 0 ||
-                        item.stringOrNull("vcodec")?.let { it != "none" } == true
-                    val hasAudio = item.stringOrNull("acodec")?.let { it != "none" } == true
-                    val type = when {
-                        filter == SearchFilter.Audio -> SearchResultType.Audio
-                        filter == SearchFilter.Movie -> SearchResultType.Video
-                        else -> classifySearchResult(
-                            extension = extension,
-                            mimeType = mimeType,
-                            hasVideo = hasVideo,
-                            hasAudio = hasAudio
-                        ).let { if (it == SearchResultType.Unknown) SearchResultType.Video else it }
-                    }
-                    if (!filter.accepts(type)) continue
-                    add(
-                        SearchResult(
-                            id = item.stringOrNull("id") ?: rawUrl,
-                            title = title,
-                            url = url,
-                            source = item.stringOrNull("extractor_key")
-                                ?: item.stringOrNull("extractor")
-                                ?: "Media",
-                            subtitle = listOfNotNull(
-                                item.stringOrNull("channel"),
-                                item.stringOrNull("uploader")
-                            ).distinct().joinToString(" · "),
-                            thumbnailUrl = item.stringOrNull("thumbnail").orEmpty(),
-                            durationSeconds = item.optDouble("duration", 0.0)
-                                .toLong().coerceAtLeast(0L),
-                            kind = SearchKind.Media,
-                            type = type,
-                            sizeBytes = item.optLong("filesize", 0L).takeIf { it > 0L }
-                                ?: item.optLong("filesize_approx", 0L).coerceAtLeast(0L),
-                            extension = extension,
-                            mimeType = mimeType,
-                            width = width,
-                            height = height,
-                            fps = fps,
-                            bitrateKbps = item.optDouble("tbr", 0.0)
-                                .toInt().coerceAtLeast(0)
-                        )
-                    )
-                }
-            }
         }
     }
 

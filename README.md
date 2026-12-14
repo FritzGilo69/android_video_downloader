@@ -19,11 +19,6 @@ with FFmpeg when needed, and published to the public Downloads collection.
 - Audio selects the highest available source quality, converts to MP3 and keeps
   embedded artwork and metadata when available.
 - Optional start/end trimming in whole seconds.
-- Dedicated Search tab with All, Movie, Audio, Files, APK, EXE and Web filters;
-  results expose type, extension, size, duration, dimensions, FPS and bitrate
-  when the provider supplies them, plus Preview and Download actions. Movie
-  search uses direct open-license/public-domain video files from Internet Archive,
-  not YouTube search results.
 - Compact Downloads tab with search, date range, type and status filters
   and a count badge; Settings controls how many recent records are shown.
 - Download queue with live progress, pause, resume, cancel, retry,
@@ -50,9 +45,7 @@ with FFmpeg when needed, and published to the public Downloads collection.
 
 Use the bottom navigation to switch between Home, Downloads and Settings. The
 Downloads tab keeps the growing history out of the download form and provides
-search, status filters and refresh. Search uses the bundled yt-dlp engine for
-media and DuckDuckGo for web/file discovery. Open Settings from
-the gear icon or the Settings tab. Under Downloads, choose the default output
+search, status filters and refresh. Under Downloads, choose the default output
 type and default video quality. Under Storage, choose separate folders for video,
 audio and files; the app keeps access to those folders using Android's persisted
 Storage Access Framework permission. Choosing “Use default” returns that media
@@ -148,9 +141,8 @@ Technical choices:
 
 - Media processing happens on the device. There is no analytics, crash reporting or
   advertising SDK.
-- Network access is used only for the media URL you provide, the Search tab query
-  (DuckDuckGo and Internet Archive), and optional yt-dlp updates from
-  `api.github.com`/GitHub release assets.
+- Network access is used only for the media URL you provide and for optional
+  yt-dlp updates from `api.github.com`/GitHub release assets.
 - History stores a display-safe URL plus the original source URL locally so
   resume, copy-link and redetect-for-redownload actions work. The visible count
   is configurable in Settings; records are only removed when history is cleared

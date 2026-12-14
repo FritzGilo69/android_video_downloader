@@ -83,7 +83,10 @@ object MediaEngine {
                 _state.value = EngineState.Ready
             } catch (e: Exception) {
                 _state.value = EngineState.Failed(
-                    DownloadRules.friendlyErrorMessage(e.message)
+                    DownloadRules.friendlyErrorMessage(
+                        e.message,
+                        context.getString(R.string.error_unknown)
+                    )
                 )
                 throw e
             }

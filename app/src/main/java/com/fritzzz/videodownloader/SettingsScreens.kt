@@ -1009,7 +1009,7 @@ private fun DataSettingsCard(
                         onClick = { onHistoryLimit(limit) }
                     )
                     Text(
-                        stringResource(R.string.history_limit_value, limit),
+                        pluralStringResource(R.plurals.history_limit_value, limit, limit),
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -1244,16 +1244,5 @@ private fun themeDescription(mode: ThemeMode): String = stringResource(
         ThemeMode.System -> R.string.theme_system_desc
         ThemeMode.Light -> R.string.theme_light_desc
         ThemeMode.Dark -> R.string.theme_dark_desc
-    }
-)
-
-@Composable
-private fun qualityLabel(quality: DefaultQuality): String = stringResource(
-    when (quality) {
-        DefaultQuality.BestAvailable -> R.string.quality_best
-        DefaultQuality.UpTo1080 -> R.string.quality_1080
-        DefaultQuality.UpTo720 -> R.string.quality_720
-        DefaultQuality.UpTo480 -> R.string.quality_480
-        DefaultQuality.UpTo360 -> R.string.quality_360
     }
 )

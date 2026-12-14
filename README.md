@@ -71,6 +71,10 @@ video selector. An explicitly selected format always takes precedence.
 - Android SDK Platform 36 and Build-Tools 36.0.0
 - The included Gradle wrapper (Gradle 8.13)
 
+Dependency versions live in `gradle/libs.versions.toml`, and the app version is
+defined once in `version.properties` (`versionCode` / `versionName`). Update that
+file instead of editing `app/build.gradle.kts`.
+
 Android Studio can open the project directly. From a terminal:
 
 ```bash
@@ -118,7 +122,10 @@ CI can sign release bundles when these repository secrets are present:
 | `DownloadViewModel.kt` | Immutable UI state, format selection, validation and service intents. |
 | `DownloadService.kt` | Foreground `dataSync` service, serialized queue, notifications, retry/resume, MediaStore publishing. |
 | `YtDlpUpdater.kt` | Downloads the latest yt-dlp release, verifies its SHA-256 digest and installs it atomically. |
-| `DownloadRules.kt` | Pure URL, format, filename and error-handling rules. |
+| `DownloadRules.kt` | Pure URL, format, filename, output-selection and error-handling rules. |
+| `DownloadStatusText.kt` | Locale-aware rendering of trim/stage/error text produced by the pure rules. |
+| `DownloadFileActions.kt` | Open, share, reveal and destination-clearing helpers for published files. |
+| `Formatting.kt` | Shared size, duration, timestamp and URL formatting for the UI. |
 | `DownloadHistory.kt` | Sanitized recent-download storage and visible history limit. |
 
 Technical choices:
@@ -141,8 +148,9 @@ Technical choices:
 
 - Media processing happens on the device. There is no analytics, crash reporting or
   advertising SDK.
-- Network access is used only for the media URL you provide and for optional yt-dlp
-  updates from `api.github.com`/GitHub release assets.
+- Network access is used only for the media URL you provide, the Search tab query
+  (DuckDuckGo and Internet Archive), and optional yt-dlp updates from
+  `api.github.com`/GitHub release assets.
 - History stores a display-safe URL plus the original source URL locally so
   resume, copy-link and redetect-for-redownload actions work. The visible count
   is configurable in Settings; records are only removed when history is cleared
@@ -161,13 +169,24 @@ Permissions:
 - `WRITE_EXTERNAL_STORAGE` with `maxSdkVersion="28"`: save to public Downloads on
   Android 7–9 only.
 
+## Versioning and releases
+
+`version.properties` is the single source of truth for `versionCode` and
+`versionName`. Pushing a tag such as `v1.3.2` builds the debug and release
+artifacts, verifies that the tag matches the APK's `versionName`, checks release
+signing, and publishes the signed APK/AAB with generated release notes. Tags that
+do not match the version file or builds without signing secrets fail the release
+job instead of publishing an unsigned artifact.
+
 ## Continuous integration
 
-- `.github/workflows/android-ci.yml` runs unit tests, the lint gate, a debug APK
-  build and a release AAB build, then uploads reports and artifacts.
+- `.github/workflows/android-ci.yml` runs unit tests, the lint gate, debug and
+  release APK builds, and a release AAB build, then uploads reports and
+  artifacts. Tag pushes additionally publish a GitHub release.
 - `.github/workflows/central-emulator-regression.yml` boots an API 36 x86_64
   emulator, installs the debug APK and verifies cold start, share-intent handling,
   view-intent handling, UI text and the absence of crashes or app ANRs.
+- Third-party actions are pinned to commit SHAs; Dependabot updates the pins.
 - `.github/dependabot.yml` proposes weekly Gradle and GitHub Actions updates.
 
 ## Limits

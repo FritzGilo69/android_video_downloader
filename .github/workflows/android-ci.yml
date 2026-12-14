@@ -21,16 +21,18 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Set up Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
 
       - name: Install Android SDK packages
         run: |
@@ -61,13 +63,14 @@ jobs:
             echo "No release keystore configured; release artifacts will be unsigned."
           fi
 
-      - name: Unit tests, lint gate, debug APK and release AAB
+      - name: Unit tests, lint gate, debug APK and release artifacts
         run: |
           set -euo pipefail
           ./gradlew --no-daemon --stacktrace \
             :app:testDebugUnitTest \
             :app:lintDebug \
             :app:assembleDebug \
+            :app:assembleRelease \
             :app:bundleRelease
 
       - name: Verify debug APK
@@ -91,7 +94,7 @@ jobs:
 
       - name: Upload reports and artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: android-ci-${{ github.run_id }}
           path: |
@@ -99,5 +102,60 @@ jobs:
             app/build/reports/lint-results-debug.txt
             app/build/reports/tests/**
             app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
             app/build/outputs/bundle/release/*.aab
           if-no-files-found: warn
+
+  release:
+    # Only publish when a version tag is pushed. The tag is checked against
+    # version.properties through the compiled APK below.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: android-ci-${{ github.run_id }}
+          path: dist
+
+      - name: Verify signed release artifacts and tag
+        run: |
+          set -euo pipefail
+          # This job runs on a fresh runner; pick the newest installed build-tools.
+          BUILD_TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)"
+          APK="$(find dist -path '*apk/release/*.apk' -type f -print -quit)"
+          if [ -z "$APK" ]; then
+            echo "No release APK was produced."
+            exit 1
+          fi
+          case "$APK" in
+            *unsigned*) echo "Release APK is unsigned; configure the signing secrets."; exit 1 ;;
+          esac
+          "$BUILD_TOOLS/apksigner" verify "$APK"
+          VERSION_NAME="$("$BUILD_TOOLS/aapt2" dump badging "$APK" \
+            | sed -n "s/.*versionName='\\([^']*\\)'.*/\\1/p" | head -n1)" || true
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          if [ "$VERSION_NAME" != "$TAG_VERSION" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match versionName $VERSION_NAME."
+            exit 1
+          fi
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mapfile -t FILES < <(find dist \
+            \( -path '*apk/release/*.apk' -o -path '*bundle/release/*.aab' \) \
+            -type f -print)
+          if [ "${#FILES[@]}" -eq 0 ]; then
+            echo "No release artifacts to publish."
+            exit 1
+          fi
+          gh release create "$GITHUB_REF_NAME" "${FILES[@]}" \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes

@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Temp staging under Android/data/.../files/Download/MyDownloader. -->
     <external-files-path
         name="download_staging"
-        path="Download/" />
+        path="Download/MyDownloader/" />
+    <!-- Legacy (API <= 28) output in the public Downloads folder. -->
     <external-path
         name="public_downloads"
-        path="Download/" />
+        path="Download/MyDownloader/" />
 </paths>

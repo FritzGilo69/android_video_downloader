@@ -7,6 +7,26 @@ data class TrimRange(val startSeconds: Long, val endSeconds: Long) {
     val durationSeconds: Long get() = (endSeconds - startSeconds).coerceAtLeast(1L)
 }
 
+enum class TrimRangeError {
+    MissingBounds,
+    InvalidStart,
+    InvalidEnd,
+    NotIncreasing
+}
+
+/**
+ * Carries a stable error code so the UI can render a localized message instead
+ * of showing the English fallback used by the pure JVM rules and their tests.
+ */
+class TrimRangeException(val error: TrimRangeError) : IllegalArgumentException(
+    when (error) {
+        TrimRangeError.MissingBounds -> "Both trim start and end times are required."
+        TrimRangeError.InvalidStart -> "Trim start must be a valid number of seconds or MM:SS."
+        TrimRangeError.InvalidEnd -> "Trim end must be a valid number of seconds or MM:SS."
+        TrimRangeError.NotIncreasing -> "Trim end must be greater than trim start."
+    }
+)
+
 data class MediaProgressUpdate(
     val percent: Int,
     val etaSeconds: Long,
@@ -122,16 +142,16 @@ object DownloadRules {
         }
     }
 
-    fun friendlyErrorMessage(raw: String?): String {
+    fun friendlyErrorMessage(raw: String?, unknownFallback: String = "Unknown error"): String {
         val firstLine = raw.orEmpty()
             .lineSequence()
             .map { it.trim() }
             .firstOrNull { it.isNotEmpty() }
-            ?: return "Unknown error"
+            ?: return unknownFallback
         return firstLine
             .removePrefix("ERROR:")
             .trim()
-            .ifBlank { "Unknown error" }
+            .ifBlank { unknownFallback }
             .take(240)
     }
 
@@ -173,15 +193,15 @@ object DownloadRules {
     fun parseTrimRange(start: String, end: String): TrimRange? {
         val hasStart = start.isNotBlank()
         val hasEnd = end.isNotBlank()
-        require(hasStart == hasEnd) { "Both trim start and end times are required." }
+        if (hasStart != hasEnd) throw TrimRangeException(TrimRangeError.MissingBounds)
         if (!hasStart) return null
 
         val startSeconds = parseTimeToSeconds(start)
-            ?: throw IllegalArgumentException("Trim start must be a valid number of seconds or MM:SS.")
+            ?: throw TrimRangeException(TrimRangeError.InvalidStart)
         val endSeconds = parseTimeToSeconds(end)
-            ?: throw IllegalArgumentException("Trim end must be a valid number of seconds or MM:SS.")
-        require(startSeconds >= 0 && endSeconds > startSeconds) {
-            "Trim end must be greater than trim start."
+            ?: throw TrimRangeException(TrimRangeError.InvalidEnd)
+        if (startSeconds < 0 || endSeconds <= startSeconds) {
+            throw TrimRangeException(TrimRangeError.NotIncreasing)
         }
         return TrimRange(startSeconds, endSeconds)
     }
@@ -319,6 +339,19 @@ object DownloadRules {
             !fileName.endsWith(".ytdl", ignoreCase = true) &&
             !fileName.endsWith(".temp", ignoreCase = true)
     }
+
+    /**
+     * Picks exactly one file to publish. yt-dlp can leave more than one media
+     * file behind (for example when a merge is interrupted), and the previous
+     * implementation published every match while recording only an arbitrary
+     * first entry. Prefer the largest completed file, then a deterministic name.
+     */
+    fun selectPrimaryOutput(candidates: List<Pair<String, Long>>): String? =
+        candidates
+            .filter { (name, _) -> isPublishableMediaFileName(name) }
+            .maxWithOrNull(compareBy<Pair<String, Long>> { (_, size) -> size }
+                .thenBy { (name, _) -> name })
+            ?.first
 
     fun uniqueFileName(fileName: String, exists: (String) -> Boolean): String {
         if (!exists(fileName)) return fileName

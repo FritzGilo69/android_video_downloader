@@ -1,18 +1,13 @@
 package com.fritzzz.videodownloader
 
 import android.Manifest
-import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
 import android.content.Intent
+import androidx.core.net.toUri
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.media.MediaPlayer
-import android.provider.MediaStore
-import android.provider.DocumentsContract
-import android.webkit.MimeTypeMap
 import android.widget.Toast
 import android.widget.VideoView
 import androidx.activity.ComponentActivity
@@ -150,7 +145,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.toColorInt
-import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -159,10 +153,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlin.math.roundToLong
-import java.net.URI
 import java.text.SimpleDateFormat
-import java.text.DateFormat
-import java.util.Date
 import java.util.Calendar
 import java.util.Locale
 
@@ -186,7 +177,10 @@ class MainActivity : ComponentActivity() {
             window.isNavigationBarContrastEnforced = false
         }
         if (savedInstanceState == null) {
-            handleIncoming(readIncoming(intent))
+            handleIncoming(
+                readIncoming(intent),
+                autoInspect = intent?.action == Intent.ACTION_SEND
+            )
         }
         setContent {
             DownloaderApp(viewModel)
@@ -197,15 +191,23 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        handleIncoming(readIncoming(intent))
+        handleIncoming(
+            readIncoming(intent),
+            autoInspect = intent.action == Intent.ACTION_SEND
+        )
     }
 
-    private fun handleIncoming(value: String) {
+    /**
+     * ACTION_SEND is an explicit "download this" action, so auto-detection may
+     * start immediately. ACTION_VIEW only means the user tapped a link that the
+     * app happens to handle: populate the form but wait for an explicit tap
+     * before contacting the source, so a stray link cannot trigger traffic.
+     */
+    private fun handleIncoming(value: String, autoInspect: Boolean) {
         if (value.isBlank()) return
         viewModel.applyIncoming(value)
-        if (AppSettings.autoDetect.value) {
-            // A shared link is an explicit intent to download, so inspect it
-            // immediately but leave the format sheet closed for a calmer entry.
+        if (autoInspect && AppSettings.autoDetect.value) {
+            // Leave the format sheet closed for a calmer entry.
             viewModel.detectFormats(openPicker = false)
         }
     }
@@ -301,7 +303,7 @@ private fun DownloaderApp(viewModel: DownloadViewModel) {
                     if (previous.isNotBlank() && previous != uri.toString()) {
                         runCatching {
                             context.contentResolver.releasePersistableUriPermission(
-                                Uri.parse(previous),
+                                previous.toUri(),
                                 flags
                             )
                         }
@@ -416,19 +418,19 @@ private fun DownloaderApp(viewModel: DownloadViewModel) {
                         onChooseVideoFolder = {
                             pickingDestination = DestinationKind.Video
                             destinationPicker.launch(
-                                videoDestinationUri.takeIf { it.isNotBlank() }?.let(Uri::parse)
+                                videoDestinationUri.takeIf { it.isNotBlank() }?.toUri()
                             )
                         },
                         onChooseAudioFolder = {
                             pickingDestination = DestinationKind.Audio
                             destinationPicker.launch(
-                                audioDestinationUri.takeIf { it.isNotBlank() }?.let(Uri::parse)
+                                audioDestinationUri.takeIf { it.isNotBlank() }?.toUri()
                             )
                         },
                         onChooseFileFolder = {
                             pickingDestination = DestinationKind.File
                             destinationPicker.launch(
-                                fileDestinationUri.takeIf { it.isNotBlank() }?.let(Uri::parse)
+                                fileDestinationUri.takeIf { it.isNotBlank() }?.toUri()
                             )
                         },
                         onResetVideoFolder = {
@@ -523,147 +525,6 @@ private fun AppSystemBars(dark: Boolean) {
         controller.isAppearanceLightNavigationBars = !dark
         controller.isAppearanceLightStatusBars = !dark
     }
-}
-
-private fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
-
-private fun packageVersion(context: Context): String = runCatching {
-    context.packageManager.getPackageInfo(context.packageName, 0).versionName
-}.getOrNull().orEmpty()
-
-private fun folderLabel(uri: String): String = Uri.decode(
-    Uri.parse(uri).lastPathSegment.orEmpty()
-).substringAfter(':').trim('/').ifBlank { "Selected folder" }
-
-private fun clearDestination(context: Context, kind: DestinationKind) {
-    val current = AppSettings.destinationUri(kind)
-    if (current.isNotBlank()) {
-        val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or
-            Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-        runCatching {
-            context.contentResolver.releasePersistableUriPermission(Uri.parse(current), flags)
-        }
-    }
-    AppSettings.clearDestination(kind)
-}
-
-private fun openDownloadedFile(context: Context, entry: HistoryEntry) {
-    val uri = when {
-        entry.outputUri.isNotBlank() -> Uri.parse(entry.outputUri)
-        entry.outputPath.isNotBlank() -> runCatching {
-            FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.fileprovider",
-                java.io.File(entry.outputPath)
-            )
-        }.getOrNull()
-        else -> null
-    } ?: return
-    val mime = MimeTypeMap.getSingleton()
-        .getMimeTypeFromExtension(entry.fileName.substringAfterLast('.', ""))
-        ?: "application/octet-stream"
-    val explorerUri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-        uri.scheme == "content"
-    ) {
-        runCatching { MediaStore.getDocumentUri(context, uri) }.getOrNull() ?: uri
-    } else {
-        uri
-    }
-    val intent = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(explorerUri, mime)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    runCatching { context.startActivity(intent) }
-        .onFailure {
-            Toast.makeText(context, R.string.no_file_app, Toast.LENGTH_SHORT).show()
-        }
-}
-
-private fun showDownloadedInExplorer(context: Context, entry: HistoryEntry) {
-    val uri = when {
-        entry.outputUri.isNotBlank() -> Uri.parse(entry.outputUri)
-        entry.outputPath.isNotBlank() -> runCatching {
-            FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.fileprovider",
-                java.io.File(entry.outputPath)
-            )
-        }.getOrNull()
-        else -> null
-    } ?: return
-    val mime = MimeTypeMap.getSingleton()
-        .getMimeTypeFromExtension(entry.fileName.substringAfterLast('.', ""))
-        ?: "application/octet-stream"
-    val explorerUri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-        uri.scheme == "content"
-    ) {
-        runCatching { MediaStore.getDocumentUri(context, uri) }.getOrNull() ?: uri
-    } else {
-        uri
-    }
-    val intent = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(explorerUri, mime)
-        putExtra(Intent.EXTRA_TITLE, entry.fileName)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    runCatching { context.startActivity(intent) }
-        .onFailure {
-            val fallback = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                    addCategory(Intent.CATEGORY_OPENABLE)
-                    type = mime
-                    putExtra(DocumentsContract.EXTRA_INITIAL_URI, explorerUri)
-                    putExtra(Intent.EXTRA_TITLE, entry.fileName)
-                }
-            } else if (entry.destinationUri.isNotBlank()) {
-                Intent(Intent.ACTION_VIEW).apply {
-                    setDataAndType(
-                        Uri.parse(entry.destinationUri),
-                        "vnd.android.document/directory"
-                    )
-                }
-            } else {
-                null
-            }
-            if (fallback != null) {
-                runCatching { context.startActivity(fallback) }
-                    .onFailure {
-                        Toast.makeText(context, R.string.no_file_app, Toast.LENGTH_SHORT).show()
-                    }
-            } else {
-                Toast.makeText(context, R.string.no_file_app, Toast.LENGTH_SHORT).show()
-            }
-        }
-}
-
-private fun shareDownloadedFile(context: Context, entry: HistoryEntry) {
-    val uri = when {
-        entry.outputUri.isNotBlank() -> Uri.parse(entry.outputUri)
-        entry.outputPath.isNotBlank() -> runCatching {
-            FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.fileprovider",
-                java.io.File(entry.outputPath)
-            )
-        }.getOrNull()
-        else -> null
-    } ?: return
-    val mime = MimeTypeMap.getSingleton()
-        .getMimeTypeFromExtension(entry.fileName.substringAfterLast('.', ""))
-        ?: "application/octet-stream"
-    val intent = Intent(Intent.ACTION_SEND).apply {
-        type = mime
-        putExtra(Intent.EXTRA_STREAM, uri)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    runCatching { context.startActivity(Intent.createChooser(intent, entry.fileName)) }
-        .onFailure {
-            Toast.makeText(context, R.string.no_file_app, Toast.LENGTH_SHORT).show()
-        }
 }
 
 /**
@@ -1444,12 +1305,17 @@ private fun NewDownloadCard(
                                 )
                             )
                         }
-                        parsedTrim.exceptionOrNull()?.message?.let { trimMsg ->
-                            Text(
-                                trimMsg,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.error
-                            )
+                        parsedTrim.exceptionOrNull()?.let { failure ->
+                            val res = (failure as? TrimRangeException)
+                                ?.let { DownloadStatusText.trimErrorRes(it.error) }
+                            val trimMsg = res?.let { stringResource(it) } ?: failure.message
+                            if (trimMsg != null) {
+                                Text(
+                                    trimMsg,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
                         }
                         Surface(
                             shape = RoundedCornerShape(10.dp),
@@ -1768,7 +1634,7 @@ private fun VideoPreviewPlayer(url: String, startSeconds: Long, endSeconds: Long
 
     DisposableEffect(url, startMs, endMs) {
         streamError = false
-        videoView.setVideoURI(Uri.parse(url))
+        videoView.setVideoURI(url.toUri())
         videoView.setOnPreparedListener {
             videoView.seekTo(startMs.toInt().coerceAtMost(Int.MAX_VALUE))
         }
@@ -1857,7 +1723,7 @@ private fun AudioPreviewPlayer(url: String, startSeconds: Long, endSeconds: Long
 
     DisposableEffect(url) {
         runCatching {
-            player.setDataSource(context, Uri.parse(url))
+            player.setDataSource(context, url.toUri())
             player.setOnPreparedListener {
                 prepared = true
                 player.seekTo(startMs.toInt().coerceAtMost(Int.MAX_VALUE))
@@ -2060,8 +1926,11 @@ private fun DownloadActivityCard(
                 overflow = TextOverflow.Ellipsis
             )
             if (trimRange != null || entry.statusDetail.isNotBlank()) {
+                val context = LocalContext.current
                 val trimBanner = entry.statusDetail.ifBlank {
-                    trimRange?.let { DownloadRules.buildTrimSummaryDetail(it, entry.exactCut) }.orEmpty()
+                    trimRange?.let {
+                        DownloadStatusText.trimSummary(context, it, entry.exactCut)
+                    }.orEmpty()
                 }
                 if (trimBanner.isNotBlank()) {
                     Text(
@@ -3725,184 +3594,3 @@ private fun SectionLabel(text: String) {
         fontWeight = FontWeight.SemiBold
     )
 }
-
-@Composable
-private fun mediaMetaLine(state: DownloaderUiState): String {
-    val parts = mutableListOf<String>()
-    if (state.durationSeconds > 0) {
-        parts += formatDuration(state.durationSeconds)
-    }
-    if (state.formats.isNotEmpty()) {
-        parts += pluralStringResource(
-            R.plurals.formats_available,
-            state.formats.size,
-            state.formats.size
-        )
-    }
-    hostOf(state.url).takeIf { it.isNotBlank() }?.let { parts += it }
-    return parts.joinToString(" · ")
-}
-
-@Composable
-private fun formatHeadline(format: FormatChoice): String {
-    return when {
-        format.height > 0 -> buildString {
-            append(format.height).append('p')
-            if (format.fps > 0) append(" · ").append(format.fps).append(" fps")
-        }
-
-        !format.hasVideo -> format.extension?.uppercase(Locale.US)
-            ?: stringResource(R.string.format_badge_audio)
-
-        else -> format.note ?: stringResource(R.string.format_unknown)
-    }
-}
-
-@Composable
-private fun formatKind(format: FormatChoice): String = stringResource(
-    when {
-        format.hasVideo -> R.string.format_video_audio
-        else -> R.string.format_audio_only
-    }
-)
-
-@Composable
-private fun formatDetail(format: FormatChoice): String {
-    val parts = mutableListOf<String>()
-    format.extension?.takeIf { it.isNotBlank() }?.let {
-        parts += it.uppercase(Locale.US)
-    }
-    if (format.hasVideo) format.videoCodec?.let { parts += it }
-    if (format.hasAudio) format.audioCodec?.let { parts += it }
-    if (format.hasVideo && !format.hasAudio) {
-        parts += stringResource(R.string.format_audio_added)
-    }
-    if (format.fps > 0) parts += "${format.fps} fps"
-    if (format.bitrateKbps > 0) {
-        parts += stringResource(R.string.format_bitrate, format.bitrateKbps)
-    }
-    formatSize(format.sizeBytes)?.let { parts += it }
-    if (parts.isEmpty()) {
-        parts += stringResource(R.string.format_size_unknown)
-    }
-    return parts.joinToString(" · ")
-}
-
-@Composable
-private fun formatBadgeText(format: FormatChoice): String = when {
-    format.height > 0 -> "${format.height}p"
-    !format.hasVideo -> format.extension?.uppercase(Locale.US)
-        ?: stringResource(R.string.format_badge_audio)
-
-    else -> stringResource(R.string.format_unknown)
-}
-
-@Composable
-private fun formatShortLabel(format: FormatChoice): String = when {
-    format.height > 0 -> "${format.height}p"
-    !format.hasVideo -> format.extension?.uppercase(Locale.US)
-        ?: stringResource(R.string.format_badge_audio)
-
-    else -> format.note ?: stringResource(R.string.format_unknown)
-}
-
-@Composable
-private fun qualityLabel(quality: DefaultQuality): String = stringResource(
-    when (quality) {
-        DefaultQuality.BestAvailable -> R.string.quality_best
-        DefaultQuality.UpTo1080 -> R.string.quality_1080
-        DefaultQuality.UpTo720 -> R.string.quality_720
-        DefaultQuality.UpTo480 -> R.string.quality_480
-        DefaultQuality.UpTo360 -> R.string.quality_360
-    }
-)
-
-@Composable
-private fun historyStatusLabel(status: String): String = when {
-    status.startsWith("Completed") -> stringResource(R.string.history_status_completed)
-    status.startsWith("Failed") -> stringResource(R.string.history_status_failed)
-    status.startsWith("Cancelled") -> stringResource(R.string.history_status_cancelled)
-    status.startsWith("Downloading") -> stringResource(R.string.history_status_downloading)
-    status.startsWith("Paused") -> stringResource(R.string.history_status_paused)
-    status.startsWith("Queued") -> stringResource(R.string.history_status_queued)
-    status.startsWith("Interrupted") -> stringResource(R.string.history_status_interrupted)
-    else -> status.take(32)
-}
-
-@Composable
-private fun historyStatusColor(status: String): Color = when {
-    status.startsWith("Completed") -> Color(0xFF43A047)
-    status.startsWith("Failed") -> MaterialTheme.colorScheme.error
-    status.startsWith("Downloading") -> MaterialTheme.colorScheme.primary
-    status.startsWith("Paused") -> Color(0xFFFFA000)
-    status.startsWith("Queued") -> MaterialTheme.colorScheme.primary
-    status.startsWith("Interrupted") -> Color(0xFFFFA000)
-    else -> MaterialTheme.colorScheme.outline
-}
-
-private fun formatSize(bytes: Long): String? {
-    if (bytes <= 0) return null
-    val kilobytes = bytes / 1024.0
-    return when {
-        kilobytes >= 1024 * 1024 -> String.format(
-            Locale.US,
-            "%.2f GB",
-            kilobytes / (1024 * 1024)
-        )
-
-        kilobytes >= 1024 -> String.format(Locale.US, "%.1f MB", kilobytes / 1024)
-        else -> String.format(Locale.US, "%.0f KB", kilobytes)
-    }
-}
-
-private fun formatTransferRate(bytesPerSecond: Long): String? {
-    if (bytesPerSecond <= 0L) return null
-    val kilobytes = bytesPerSecond / 1024.0
-    return when {
-        kilobytes >= 1024 -> String.format(
-            Locale.US,
-            "%.1f MB/s",
-            kilobytes / 1024
-        )
-
-        else -> String.format(Locale.US, "%.0f KB/s", kilobytes)
-    }
-}
-
-private fun storageEstimateLabel(state: DownloaderUiState): String {
-    val free = formatSize(state.availableBytes) ?: "unknown"
-    val estimated = formatSize(state.estimatedBytes)
-    return if (estimated != null) {
-        "Estimated $estimated · Free $free"
-    } else {
-        "Free $free · final size checked before download"
-    }
-}
-
-private fun formatDuration(seconds: Long): String {
-    val hours = seconds / 3600
-    val minutes = (seconds % 3600) / 60
-    val remaining = seconds % 60
-    return if (hours > 0) {
-        String.format(Locale.US, "%d:%02d:%02d", hours, minutes, remaining)
-    } else {
-        String.format(Locale.US, "%d:%02d", minutes, remaining)
-    }
-}
-
-private fun hostOf(url: String): String =
-    runCatching { URI(url.trim()).host?.removePrefix("www.") }
-        .getOrNull()
-        .orEmpty()
-
-private fun compactUrl(url: String): String = runCatching {
-    val uri = URI(url)
-    val host = uri.host?.removePrefix("www.") ?: url
-    val path = uri.path.orEmpty().trimEnd('/')
-    val shown = if (path.length > 28) path.take(27) + "…" else path
-    host + shown
-}.getOrDefault(url)
-
-private fun formatTimestamp(millis: Long): String =
-    DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
-        .format(Date(millis))

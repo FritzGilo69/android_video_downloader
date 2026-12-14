@@ -8,7 +8,6 @@ import android.app.Service
 import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.IBinder
@@ -17,6 +16,7 @@ import android.util.Log
 import android.webkit.MimeTypeMap
 import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
+import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
@@ -203,8 +203,8 @@ class DownloadService : Service() {
             checkControl(id)
             val trimRange = runCatching { DownloadRules.parseTrimRange(spec.trimStart, spec.trimEnd) }.getOrNull()
             val startDetail = trimRange?.let {
-                DownloadRules.buildTrimSummaryDetail(it, spec.exactCut)
-            } ?: "Connecting to source…"
+                DownloadStatusText.trimSummary(this, it, spec.exactCut)
+            } ?: getString(R.string.status_connecting_source)
             updateHistory(spec) {
                 it.copy(
                     status = DownloadStatuses.DOWNLOADING,
@@ -273,7 +273,7 @@ class DownloadService : Service() {
                     status = DownloadStatuses.PAUSED,
                     speedBytesPerSecond = 0L,
                     etaSeconds = 0L,
-                    statusDetail = "Paused at ${it.progress}%"
+                    statusDetail = getString(R.string.status_paused_at, it.progress)
                 )
             }
             finalMessage = getString(R.string.notification_paused)
@@ -285,7 +285,7 @@ class DownloadService : Service() {
                         status = DownloadStatuses.PAUSED,
                         speedBytesPerSecond = 0L,
                         etaSeconds = 0L,
-                        statusDetail = "Paused at ${it.progress}%"
+                        statusDetail = getString(R.string.status_paused_at, it.progress)
                     )
                 }
                 finalMessage = getString(R.string.notification_paused)
@@ -328,7 +328,9 @@ class DownloadService : Service() {
                     keepPartial = true
                     updateHistory(spec) {
                         it.copy(
-                            status = "Failed: Android foreground-service time limit reached",
+                            status = DownloadStatuses.failed(
+                                getString(R.string.status_fgs_timeout_reason)
+                            ),
                             speedBytesPerSecond = 0L,
                             etaSeconds = 0L,
                             statusDetail = ""
@@ -344,7 +346,7 @@ class DownloadService : Service() {
                             status = DownloadStatuses.PAUSED,
                             speedBytesPerSecond = 0L,
                             etaSeconds = 0L,
-                            statusDetail = "Paused at ${it.progress}%"
+                            statusDetail = getString(R.string.status_paused_at, it.progress)
                         )
                     }
                     finalMessage = getString(R.string.notification_paused)
@@ -365,10 +367,13 @@ class DownloadService : Service() {
                 }
                 else -> {
                     Log.e(TAG, "Download failed for ${spec.url}", e)
-                    val reason = DownloadRules.friendlyErrorMessage(e.message)
+                    val reason = DownloadRules.friendlyErrorMessage(
+                        e.message,
+                        getString(R.string.error_unknown)
+                    )
                     updateHistory(spec) {
                         it.copy(
-                            status = "Failed: $reason",
+                            status = DownloadStatuses.failed(reason),
                             speedBytesPerSecond = 0L,
                             etaSeconds = 0L,
                             statusDetail = ""
@@ -577,7 +582,7 @@ class DownloadService : Service() {
         var lastNotifyMillis = 0L
         var lastNotifiedPct = -1
         var lastStageDetail = trimRange?.let {
-            DownloadRules.buildTrimSummaryDetail(it, spec.exactCut)
+            DownloadStatusText.trimSummary(this, it, spec.exactCut)
         }.orEmpty()
         YoutubeDL.getInstance().execute(request, id, true) { progress, eta, line ->
             if (!isCancelRequested(id) && !isPauseRequested(id) && !isDeleteRequested(id)) {
@@ -591,12 +596,21 @@ class DownloadService : Service() {
                 val pct = downloadPhaseProgress(parsed.percent)
                 val detail = if (trimRange != null) {
                     when {
-                        parsed.isTrimming -> DownloadRules.buildTrimSummaryDetail(trimRange, spec.exactCut, parsed)
-                        parsed.stageLabel.isNotBlank() -> "${DownloadRules.buildTrimSummaryDetail(trimRange, spec.exactCut)} · ${parsed.stageLabel}"
+                        parsed.isTrimming -> DownloadStatusText.trimSummary(
+                            this,
+                            trimRange,
+                            spec.exactCut,
+                            parsed
+                        )
+                        parsed.stageLabel.isNotBlank() -> getString(
+                            R.string.status_detail_joined,
+                            DownloadStatusText.trimSummary(this, trimRange, spec.exactCut),
+                            DownloadStatusText.stage(this, parsed.stageLabel)
+                        )
                         else -> lastStageDetail
                     }
                 } else {
-                    parsed.stageLabel.ifBlank { lastStageDetail }
+                    DownloadStatusText.stage(this, parsed.stageLabel).ifBlank { lastStageDetail }
                 }
                 if (detail.isNotBlank()) lastStageDetail = detail
 
@@ -653,7 +667,18 @@ class DownloadService : Service() {
             updateHistory(spec) { it.copy(fileName = fileName) }
             val actualPart = File(folder, "$fileName.part")
             if (actualPart.absolutePath != part.absolutePath && part.exists()) {
-                part.renameTo(actualPart)
+                // The resume offset was measured on `part`. Never continue into a
+                // different file unless the bytes moved successfully, otherwise
+                // progress accounting and the final file would both be corrupt.
+                val moved = part.renameTo(actualPart)
+                if (!moved) {
+                    try {
+                        part.copyTo(actualPart, overwrite = true)
+                        part.delete()
+                    } catch (e: IOException) {
+                        throw IOException(getString(R.string.error_prepare_partial), e)
+                    }
+                }
             }
             val total = connection.contentLengthLong.takeIf { it > 0L }?.let { it + startBytes }
             var copied = if (append) startBytes else 0L
@@ -701,7 +726,7 @@ class DownloadService : Service() {
                             downloadedBytes = copied,
                             totalBytes = total ?: 0L,
                             speedBytesPerSecond = speed.toLong(),
-                            statusDetail = "Downloading file…"
+                            statusDetail = getString(R.string.status_downloading_file)
                         )
                     }
                 }
@@ -775,13 +800,19 @@ class DownloadService : Service() {
         // thumbnails, and other sidecars in the output directory.
         val outputs = folder.listFiles()
             ?.filter { file -> file.isFile && DownloadRules.isPublishableMediaFileName(file.name) }
-            ?.sortedBy { it.name }
             .orEmpty()
         if (outputs.isEmpty()) {
             throw IOException(getString(R.string.error_no_output))
         }
 
-        return outputs.map { output -> publishSingle(output, id, destinationUri, spec) }.first()
+        // Publish exactly one file. Publishing every match while recording only
+        // one history entry left invisible orphan copies in the destination.
+        val primaryName = DownloadRules.selectPrimaryOutput(
+            outputs.map { file -> file.name to file.length() }
+        ) ?: throw IOException(getString(R.string.error_no_output))
+        val primary = outputs.firstOrNull { it.name == primaryName }
+            ?: throw IOException(getString(R.string.error_no_output))
+        return publishSingle(primary, id, destinationUri, spec)
     }
 
     private fun publishSingle(
@@ -821,7 +852,7 @@ class DownloadService : Service() {
         treeUriString: String,
         spec: DownloadSpec
     ): PublishedLocation {
-        val directory = DocumentFile.fromTreeUri(this, Uri.parse(treeUriString))
+        val directory = DocumentFile.fromTreeUri(this, treeUriString.toUri())
             ?: throw IOException(getString(R.string.error_folder_unavailable))
         if (!directory.canWrite()) {
             throw IOException(getString(R.string.error_folder_unavailable))
@@ -979,7 +1010,7 @@ class DownloadService : Service() {
                     downloadedBytes = copied,
                     totalBytes = total ?: 0L,
                     speedBytesPerSecond = speed.toLong(),
-                    statusDetail = "Saving to storage…"
+                    statusDetail = getString(R.string.status_saving_storage)
                 )
             }
         }
@@ -1044,7 +1075,7 @@ class DownloadService : Service() {
         if (entry == null) return
         if (entry.outputUri.isNotBlank()) {
             runCatching {
-                val uri = Uri.parse(entry.outputUri)
+                val uri = entry.outputUri.toUri()
                 val documentDeleted = DocumentFile.fromSingleUri(this, uri)?.delete() == true
                 if (!documentDeleted) contentResolver.delete(uri, null, null)
             }
@@ -1084,7 +1115,10 @@ class DownloadService : Service() {
             stopForegroundIfIdle()
         } else {
             DownloadHistory.update(this, target) {
-                it.copy(statusDetail = "Cancelling…", speedBytesPerSecond = 0L)
+                it.copy(
+                    statusDetail = getString(R.string.status_cancelling),
+                    speedBytesPerSecond = 0L
+                )
             }
             notifyProgress(target, getString(R.string.notification_cancelling), 0, 0L)
             runCatching { YoutubeDL.getInstance().destroyProcessById(target) }
@@ -1112,7 +1146,7 @@ class DownloadService : Service() {
                     status = DownloadStatuses.PAUSED,
                     speedBytesPerSecond = 0L,
                     etaSeconds = 0L,
-                    statusDetail = "Paused at ${it.progress}%"
+                    statusDetail = getString(R.string.status_paused_at, it.progress)
                 )
             }
             stopForegroundIfIdle()
@@ -1122,7 +1156,7 @@ class DownloadService : Service() {
                     status = DownloadStatuses.PAUSED,
                     speedBytesPerSecond = 0L,
                     etaSeconds = 0L,
-                    statusDetail = "Paused at ${it.progress}%"
+                    statusDetail = getString(R.string.status_paused_at, it.progress)
                 )
             }
             runCatching { YoutubeDL.getInstance().destroyProcessById(id) }
@@ -1241,7 +1275,12 @@ class DownloadService : Service() {
                 ?: pendingSpecs.keys.firstOrNull().orEmpty())
         }
         val message = if (activeCount > 0) {
-            getString(R.string.notification_multiple_progress, activeCount, queuedCount)
+            resources.getQuantityString(
+                R.plurals.notification_multiple_progress,
+                activeCount,
+                activeCount,
+                queuedCount
+            )
         } else {
             getString(R.string.notification_queued)
         }
@@ -1254,7 +1293,12 @@ class DownloadService : Service() {
     private fun notifyProgress(id: String, message: String, progress: Int, etaSeconds: Long) {
         val activeCount = synchronized(this) { activeIds.size }
         val shownMessage = if (activeCount > 1) {
-            getString(R.string.notification_multiple_item_progress, activeCount, message)
+            resources.getQuantityString(
+                R.plurals.notification_multiple_item_progress,
+                activeCount,
+                activeCount,
+                message
+            )
         } else {
             message
         }

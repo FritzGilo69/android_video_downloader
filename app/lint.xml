@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!--
+      compileSdk/targetSdk 36 is the newest SDK installed by the CI image and the
+      newest stable platform this project can build against. Revisit when AGP and
+      the GitHub-hosted runner images add API 37.
+    -->
+    <issue id="OldTargetApi" severity="ignore" />
+</lint>

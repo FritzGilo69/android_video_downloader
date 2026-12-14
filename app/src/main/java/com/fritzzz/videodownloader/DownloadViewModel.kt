@@ -205,7 +205,7 @@ class DownloadViewModel(
             } catch (e: Exception) {
                 if (searchProcessId == processId) {
                     _search.update {
-                        it.copy(error = DownloadRules.friendlyErrorMessage(e.message))
+                        it.copy(error = DownloadRules.friendlyErrorMessage(e.message, app.getString(R.string.error_unknown)))
                     }
                 }
             } finally {
@@ -715,7 +715,7 @@ class DownloadViewModel(
                         it.copy(
                             status = app.getString(
                                 R.string.status_inspect_failed,
-                                DownloadRules.friendlyErrorMessage(e.message)
+                                DownloadRules.friendlyErrorMessage(e.message, app.getString(R.string.error_unknown))
                             )
                         )
                     }
@@ -748,7 +748,12 @@ class DownloadViewModel(
             runCatching { DownloadRules.parseTrimRange(state.trimStart, state.trimEnd) }.exceptionOrNull()
         } else null
         if (trimError != null) {
-            _ui.update { it.copy(status = trimError.message ?: app.getString(R.string.error_trim_range)) }
+            val localized = (trimError as? TrimRangeException)
+                ?.let { DownloadStatusText.trimErrorRes(it.error) }
+                ?.let(app::getString)
+                ?: trimError.message
+                ?: app.getString(R.string.error_trim_range)
+            _ui.update { it.copy(status = localized) }
             return
         }
 
@@ -942,7 +947,7 @@ class DownloadViewModel(
                     it.copy(
                         status = app.getString(
                             R.string.status_update_failed,
-                            DownloadRules.friendlyErrorMessage(e.message)
+                            DownloadRules.friendlyErrorMessage(e.message, app.getString(R.string.error_unknown))
                         ),
                         ytDlpUpdateAvailable = true,
                         ytDlpUpdateStatus = app.getString(R.string.engine_update_failed)

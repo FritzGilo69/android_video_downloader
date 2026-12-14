@@ -163,6 +163,34 @@ class DownloadRulesTest {
         assertEquals("Both trim start and end times are required.", error?.message)
     }
 
+    @Test fun trimValidationExposesStableErrorCodesForLocalization() {
+        fun failure(start: String, end: String): TrimRangeError =
+            (runCatching { DownloadRules.parseTrimRange(start, end) }
+                .exceptionOrNull() as TrimRangeException).error
+
+        assertEquals(TrimRangeError.MissingBounds, failure("12", ""))
+        assertEquals(TrimRangeError.InvalidStart, failure("start", "90"))
+        assertEquals(TrimRangeError.InvalidEnd, failure("1", "end"))
+        assertEquals(TrimRangeError.NotIncreasing, failure("90", "90"))
+    }
+
+    @Test fun primaryOutputPrefersLargestMediaFileAndIgnoresSidecars() {
+        val candidates = listOf(
+            "clip.mp4.part" to 900L,
+            "clip.en.srt" to 2L,
+            "clip.info.json" to 3L,
+            "clip.webm" to 10L,
+            "clip.mp4" to 500L
+        )
+        assertEquals("clip.mp4", DownloadRules.selectPrimaryOutput(candidates))
+        assertEquals(
+            "b.mp4",
+            DownloadRules.selectPrimaryOutput(listOf("a.mp4" to 5L, "b.mp4" to 5L))
+        )
+        assertNull(DownloadRules.selectPrimaryOutput(emptyList()))
+        assertNull(DownloadRules.selectPrimaryOutput(listOf("cover.jpg" to 1L)))
+    }
+
     @Test fun nonNumericTrimIsRejected() {
         assertTrue(runCatching { DownloadRules.parseTrimRange("start", "90") }.exceptionOrNull() is IllegalArgumentException)
         assertTrue(runCatching { DownloadRules.parseTrimRange("1", "end") }.exceptionOrNull() is IllegalArgumentException)

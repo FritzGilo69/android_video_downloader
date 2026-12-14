@@ -16,7 +16,6 @@
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:roundIcon="@mipmap/ic_launcher_round"
         android:resizeableActivity="true"
         android:supportsRtl="true"
         android:theme="@style/Theme.MyDownloader"
@@ -35,6 +34,12 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
+            <!--
+              Accepts any https link because supported sites are not enumerable.
+              MainActivity only pre-fills the form for VIEW intents and never
+              inspects the link automatically; auto-detection is reserved for
+              explicit ACTION_SEND shares.
+            -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

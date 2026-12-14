@@ -1,6 +1,7 @@
 package com.fritzzz.videodownloader
 
 import android.content.Context
+import androidx.core.net.toUri
 import android.net.Uri
 import android.text.Html
 import kotlinx.coroutines.async
@@ -186,12 +187,25 @@ object SearchEngine {
             connection.instanceFollowRedirects = true
             connection.setRequestProperty(
                 "User-Agent",
-                "MyDownloader/1.2 (Android; on-device search)"
+                "MyDownloader/${BuildConfig.VERSION_NAME} (Android; on-device search)"
             )
             if (connection.responseCode !in 200..399) {
                 throw IllegalStateException("Search returned HTTP ${connection.responseCode}")
             }
-            connection.inputStream.bufferedReader().use { it.readText().take(maxChars) }
+            // Read at most maxChars instead of buffering an unbounded response
+            // and slicing the resulting String afterwards.
+            val limit = maxChars.coerceAtLeast(1)
+            val builder = StringBuilder(minOf(limit, 8_192))
+            val buffer = CharArray(8_192)
+            connection.inputStream.bufferedReader().use { reader ->
+                while (builder.length < limit) {
+                    val wanted = minOf(buffer.size, limit - builder.length)
+                    val read = reader.read(buffer, 0, wanted)
+                    if (read <= 0) break
+                    builder.append(buffer, 0, read)
+                }
+            }
+            builder.toString()
         } finally {
             connection.disconnect()
         }
@@ -250,14 +264,14 @@ object SearchEngine {
                 .toString().trim()
             if (title.isBlank()) return@mapNotNull null
             val target = runCatching {
-                Uri.parse(href).getQueryParameter("uddg")
+                href.toUri().getQueryParameter("uddg")
                     ?.let { URLDecoder.decode(it, StandardCharsets.UTF_8.name()) }
             }.getOrNull().orEmpty().ifBlank { href }
             if (!target.startsWith("http")) return@mapNotNull null
             webResult(
                 title = title,
                 url = target,
-                subtitle = Uri.parse(target).host.orEmpty(),
+                subtitle = target.toUri().host.orEmpty(),
                 filter = filter
             )
         }.distinctBy { it.url }.take(20).toList()
@@ -269,7 +283,7 @@ object SearchEngine {
         subtitle: String,
         filter: SearchFilter
     ): SearchResult? {
-        val extension = Uri.parse(url).path.orEmpty()
+        val extension = url.toUri().path.orEmpty()
             .substringAfterLast('/', "")
             .substringAfterLast('.', "")
             .lowercase()

@@ -5,6 +5,7 @@ import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -314,10 +315,10 @@ object DownloadHistory {
                 }
             }
         }
-        prefs.edit()
-            .putBoolean(MIGRATED_KEY, true)
-            .remove(LEGACY_KEY)
-            .apply()
+        prefs.edit {
+            putBoolean(MIGRATED_KEY, true)
+            remove(LEGACY_KEY)
+        }
     }
 
     private fun JSONObject.toEntry(): HistoryEntry {

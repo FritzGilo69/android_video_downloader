@@ -6,9 +6,7 @@
     <string name="source_link_label">Source link</string>
     <string name="clear_link">Clear link</string>
     <string name="paste_short">Paste</string>
-    <string name="source_section">New download</string>
     <string name="detect_formats_short">Detect formats</string>
-    <string name="detecting_short">Checking…</string>
     <string name="checking_formats">Checking formats…</string>
 
     <string name="output_section">Output</string>
@@ -31,8 +29,6 @@
     <string name="filename_label">Filename</string>
     <string name="filename_media_hint">Optional. Leave blank to use the source title.</string>
     <string name="filename_file_hint">Optional. Leave blank to use the server filename.</string>
-    <string name="best_available">Best available</string>
-    <string name="best_available_hint">Detect formats to inspect and choose a specific stream.</string>
     <string name="default_quality_hint">Detect formats to choose a specific stream. Default: %1$s.</string>
     <string name="format_change">Change</string>
 
@@ -55,9 +51,7 @@
     <string name="trim_total">Selected duration: %1$s</string>
     <string name="trim_start_flag">START</string>
     <string name="trim_end_flag">END</string>
-    <string name="trim_summary">%1$ss – %2$ss</string>
     <string name="start_download">Download</string>
-    <string name="video_size_limit">Video size: %1$s</string>
     <string name="expand_section">Expand</string>
     <string name="collapse_section">Collapse</string>
 
@@ -70,8 +64,6 @@
     <string name="search_subtitle">Find open movies, media, files or web pages, then send a result to Home</string>
     <string name="search_query">Search anything</string>
     <string name="search_action">Search</string>
-    <string name="search_media">Media</string>
-    <string name="search_web">Web</string>
     <string name="search_filter_all">All</string>
     <string name="search_filter_movie">Movie</string>
     <string name="search_filter_audio">Audio</string>
@@ -89,7 +81,6 @@
     <string name="search_size_unknown">size unknown</string>
     <string name="search_preview">Preview</string>
     <string name="search_download">Download</string>
-    <string name="search_use_home">Use in Home</string>
     <string name="search_empty_query">Enter something to search for.</string>
     <string name="search_no_results">No results found. Try a different query.</string>
     <string name="search_hint">Movie search uses Internet Archive open-license/public-domain metadata instead of YouTube. Preview in Home or download a result; unknown size means the repository did not publish it.</string>
@@ -126,7 +117,10 @@
     <string name="history_clear_body">This removes the list on this device. Downloaded files are not deleted.</string>
     <string name="history_limit_title">Recent downloads to show</string>
     <string name="history_limit_desc">Choose how many records appear in the Downloads tab. Older records stay stored.</string>
-    <string name="history_limit_value">%1$d records</string>
+    <plurals name="history_limit_value">
+        <item quantity="one">%1$d record</item>
+        <item quantity="other">%1$d records</item>
+    </plurals>
     <string name="history_clear_settings_only">History is only removed when you clear it here.</string>
     <string name="cancel">Cancel</string>
     <string name="clear">Clear</string>
@@ -151,9 +145,34 @@
     <string name="status_file_detected">File detected. Review the details before downloading.</string>
     <string name="status_updating_ytdlp">Downloading and verifying the latest yt-dlp release…</string>
     <string name="status_update_failed">Update failed: %1$s</string>
+    <string name="status_connecting_source">Connecting to source…</string>
+    <string name="status_paused_at">Paused at %1$d%%</string>
+    <string name="status_downloading_file">Downloading file…</string>
+    <string name="status_saving_storage">Saving to storage…</string>
+    <string name="status_cancelling">Cancelling…</string>
+    <string name="status_fgs_timeout_reason">Android foreground-service time limit reached</string>
+    <string name="status_clip_summary">Clip %1$s · %2$s</string>
+    <string name="status_clip_live">%1$s · %2$s</string>
+    <string name="status_detail_joined">%1$s · %2$s</string>
+    <string name="status_clip_seeking">%1$s · Seeking to %2$s…</string>
+    <string name="trim_mode_exact">Exact cut</string>
+    <string name="trim_mode_fast">Fast copy</string>
+    <string name="stage_cutting_clip">Cutting clip</string>
+    <string name="stage_merging_streams">Merging streams</string>
+    <string name="stage_converting_audio">Converting audio</string>
+    <string name="stage_embedding_metadata">Embedding metadata</string>
+    <string name="stage_preparing_cut">Preparing cut</string>
+    <string name="stage_starting_stream">Starting stream</string>
+    <string name="stage_downloading">Downloading</string>
+    <string name="stage_inspecting_source">Inspecting source</string>
 
     <string name="error_invalid_url">Enter a valid https link.</string>
     <string name="error_trim_range">End time must be greater than start time.</string>
+    <string name="error_unknown">Unknown error</string>
+    <string name="trim_error_missing_bounds">Both trim start and end times are required.</string>
+    <string name="trim_error_invalid_start">Trim start must be a valid number of seconds or MM:SS.</string>
+    <string name="trim_error_invalid_end">Trim end must be a valid number of seconds or MM:SS.</string>
+    <string name="trim_error_not_increasing">Trim end must be greater than start time.</string>
 
     <string name="engine_failed">Media engine failed to start: %1$s</string>
     <string name="engine_retry">Retry</string>
@@ -204,7 +223,6 @@
     <string name="queue_smart_desc">Use the selected fragment parts for media and keep queue slots full.</string>
 
     <string name="section_storage">Storage</string>
-    <string name="save_location">Save location</string>
     <string name="save_location_value">Downloads/MyDownloader</string>
     <string name="save_location_note">Choose separate folders for video, audio and files. The default is Downloads/MyDownloader.</string>
     <string name="video_save_location">Video folder</string>
@@ -269,7 +287,6 @@
     <string name="format_unknown">unknown</string>
     <string name="format_video_audio">Video + audio</string>
     <string name="format_audio_added">audio added automatically</string>
-    <string name="format_video_only">Video only</string>
     <string name="format_audio_only">Audio only</string>
     <string name="format_size_unknown">size unknown</string>
     <string name="format_badge_audio">AUD</string>
@@ -285,16 +302,23 @@
     <string name="history_status_interrupted">Interrupted</string>
     <string name="history_status_paused">Paused</string>
     <string name="history_status_queued">Queued</string>
+    <string name="storage_unknown">unknown</string>
+    <string name="storage_estimate">Estimated %1$s · Free %2$s</string>
+    <string name="storage_free_only">Free %1$s · final size checked before download</string>
 
     <string name="notification_title">MyDownloader</string>
     <string name="notification_channel_name">Downloads</string>
     <string name="notification_channel_description">Download progress and completion status</string>
     <string name="notification_queued">Added to download queue</string>
-    <string name="notification_starting">Starting download…</string>
-    <string name="notification_multiple_progress">%1$d downloads active · %2$d waiting</string>
-    <string name="notification_multiple_item_progress">%1$d downloads active · %2$s</string>
+    <plurals name="notification_multiple_progress">
+        <item quantity="one">%1$d download active · %2$d waiting</item>
+        <item quantity="other">%1$d downloads active · %2$d waiting</item>
+    </plurals>
+    <plurals name="notification_multiple_item_progress">
+        <item quantity="one">%1$d download active · %2$s</item>
+        <item quantity="other">%1$d downloads active · %2$s</item>
+    </plurals>
     <string name="notification_cancelling">Cancelling download…</string>
-    <string name="notification_cancelling_queued">Cancelling queued download…</string>
     <string name="notification_progress">Downloading %1$d%%%2$s</string>
     <string name="notification_eta"> · %1$ds left</string>
     <string name="notification_saved">Saved to %1$s.</string>
@@ -336,6 +360,7 @@
 
     <string name="error_storage_permission">Storage permission is required to save files on this Android version.</string>
     <string name="error_temp_folder">Cannot create the temporary download folder.</string>
+    <string name="error_prepare_partial">Cannot prepare the partial download for resume. Try again.</string>
     <string name="error_no_output">The media engine finished without producing an output file.</string>
     <string name="error_media_store_entry">Android could not create the Downloads media entry.</string>
     <string name="error_media_store_stream">Android could not open the Downloads output stream.</string>

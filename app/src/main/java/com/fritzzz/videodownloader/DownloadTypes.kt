@@ -13,13 +13,16 @@ object DownloadStatuses {
     const val COMPLETED = "Completed"
     const val CANCELLED = "Cancelled"
     const val INTERRUPTED = "Interrupted before completion"
+    const val FAILED = "Failed"
 
     fun isActive(status: String): Boolean = status == QUEUED ||
         status == DOWNLOADING ||
         status == PAUSED ||
         status == INTERRUPTED
 
-    fun isFailed(status: String): Boolean = status.startsWith("Failed")
+    fun failed(reason: String): String = "$FAILED: $reason"
+
+    fun isFailed(status: String): Boolean = status.startsWith(FAILED)
 }
 
 data class DownloadSpec(

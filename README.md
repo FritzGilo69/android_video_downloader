@@ -9,8 +9,11 @@ with FFmpeg when needed, and published to the public Downloads collection.
 - Share a link from any app or paste it directly.
 - Detect the formats actually offered by the source, including resolution, codec,
   frame rate and estimated size.
-- Pick a source format. Video-only streams are automatically paired with the best
-  audio stream; streams that already contain audio are used as-is.
+- Pick a source format from a compact list: one choice per resolution (plus
+  60fps variants) and one per audio codec family. Video-only streams are
+  automatically paired with the best audio stream; streams that already contain
+  audio are used as-is. Audio choices are labelled MP3 because the app converts
+  the selected source to MP3.
 - Download video, or extract audio as MP3.
 - Download arbitrary HTTPS files with a user-editable filename and HTTP range
   resume support.
@@ -27,9 +30,14 @@ with FFmpeg when needed, and published to the public Downloads collection.
 - Parallel download queue with Queue/Finished tabs. Settings control the number
   of simultaneous downloads, media fragment parts, maximum bandwidth and Smart
   Download behavior.
-- Detected media gets a direct preview player, complete source/format details,
-  labeled start/end trim flags, selected-duration feedback and video resolution
-  limits. File links get a type/size preview before download.
+- Detected media gets a direct preview player with a seekbar, Set start /
+  Set end trim actions, complete source/format details, labeled trim flags,
+  selected-duration feedback and video resolution limits. File links get a
+  type/size preview before download.
+- Home stays source-first: only the link field, Paste and Detect formats are
+  visible until media is detected; the remaining controls appear with the
+  preview and collapse again after a completed download. Media-engine status
+  and yt-dlp updates live in Settings.
 - Resume partial transfers with yt-dlp `--continue` or HTTP Range requests,
   including after an app restart.
 - Save to `Downloads/MyDownloader` by default through MediaStore on Android

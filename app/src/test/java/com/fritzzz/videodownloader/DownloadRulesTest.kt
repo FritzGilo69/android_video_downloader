@@ -45,8 +45,118 @@ class DownloadRulesTest {
         )
     }
 
-    @Test fun formatSelectorPairsVideoOnlyStreamsWithAudio() {
-        assertEquals("bestvideo+bestaudio/best", DownloadRules.formatSelector("", false))
+    @Test fun audioFamiliesCollapseContainerAndBitrateVariants() {
+        assertEquals("aac", DownloadRules.audioFormatFamily("m4a", "mp4a.40.2"))
+        assertEquals("aac", DownloadRules.audioFormatFamily("m4a", "mp4a.40.5"))
+        assertEquals("opus", DownloadRules.audioFormatFamily("webm", "opus"))
+        assertEquals("vorbis", DownloadRules.audioFormatFamily("ogg", "vorbis"))
+        assertEquals("mp3", DownloadRules.audioFormatFamily("mp3", "mp3"))
+        assertEquals("flac", DownloadRules.audioFormatFamily("flac", null))
+        assertEquals("other", DownloadRules.audioFormatFamily(null, null))
+    }
+
+    @Test fun formatChoicesCollapseProviderVariantsToOnePerResolution() {
+        val formats = listOf(
+            testVideo("137", height = 1080, ext = "mp4", videoCodec = "avc1", bitrate = 4500),
+            testVideo("248", height = 1080, ext = "webm", videoCodec = "vp9", bitrate = 3800),
+            testVideo("399", height = 1080, ext = "mp4", videoCodec = "av01", bitrate = 4000),
+            testVideo(
+                "22",
+                height = 720,
+                ext = "mp4",
+                videoCodec = "avc1",
+                audioCodec = "mp4a.40.2",
+                hasAudio = true,
+                bitrate = 1200
+            ),
+            testVideo("136", height = 720, ext = "mp4", videoCodec = "avc1", bitrate = 1800)
+        )
+
+        val reduced = DownloadRules.reduceFormatChoices(formats)
+
+        assertEquals(2, reduced.size)
+        assertEquals("137", reduced[0].id)
+        assertEquals("22", reduced[1].id)
+    }
+
+    @Test fun formatChoicesKeepHighFrameRateVariantsSeparate() {
+        val formats = listOf(
+            testVideo("137", height = 1080, fps = 30, bitrate = 4500),
+            testVideo("299", height = 1080, fps = 60, bitrate = 6500)
+        )
+
+        val reduced = DownloadRules.reduceFormatChoices(formats)
+
+        assertEquals(2, reduced.size)
+        assertEquals("299", reduced[0].id)
+        assertEquals("137", reduced[1].id)
+    }
+
+    @Test fun audioFormatChoicesCollapseToBestSourcePerFamily() {
+        val formats = listOf(
+            testAudio("140", ext = "m4a", codec = "mp4a.40.2", bitrate = 128),
+            testAudio("139", ext = "m4a", codec = "mp4a.40.5", bitrate = 48),
+            testAudio("251", ext = "webm", codec = "opus", bitrate = 160),
+            testAudio("250", ext = "webm", codec = "opus", bitrate = 70)
+        )
+
+        val reduced = DownloadRules.reduceFormatChoices(formats)
+
+        assertEquals(2, reduced.size)
+        assertEquals("251", reduced[0].id)
+        assertEquals("140", reduced[1].id)
+        assertTrue(reduced.all { !it.hasVideo && it.hasAudio })
+    }
+
+    private fun testVideo(
+        id: String,
+        height: Int,
+        fps: Int = 30,
+        ext: String = "mp4",
+        videoCodec: String? = "avc1",
+        audioCodec: String? = null,
+        hasAudio: Boolean = false,
+        bitrate: Int = 1000,
+        size: Long = 10
+    ) = FormatChoice(
+        id = id,
+        height = height,
+        fps = fps,
+        extension = ext,
+        videoCodec = videoCodec,
+        audioCodec = audioCodec,
+        sizeBytes = size,
+        bitrateKbps = bitrate,
+        hasVideo = true,
+        hasAudio = hasAudio,
+        note = null,
+        directUrl = "https://example.com/$id",
+        mimeType = "video/mp4"
+    )
+
+    private fun testAudio(
+        id: String,
+        ext: String,
+        codec: String,
+        bitrate: Int,
+        size: Long = 5
+    ) = FormatChoice(
+        id = id,
+        height = 0,
+        fps = 0,
+        extension = ext,
+        videoCodec = null,
+        audioCodec = codec,
+        sizeBytes = size,
+        bitrateKbps = bitrate,
+        hasVideo = false,
+        hasAudio = true,
+        note = null,
+        directUrl = "https://example.com/$id",
+        mimeType = "audio/mp4"
+    )
+
+    @Test fun formatSelectorPairsVideoOnlyStreamsWithAudio() {        assertEquals("bestvideo+bestaudio/best", DownloadRules.formatSelector("", false))
         assertEquals(
             "bestvideo[height<=720]+bestaudio/best[height<=720]/best",
             DownloadRules.formatSelector("", false, 720)

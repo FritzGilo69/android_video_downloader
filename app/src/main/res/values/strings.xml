@@ -26,7 +26,10 @@
     <string name="preview_time_range">%1$s / %2$s</string>
     <string name="preview_eta">ETA %1$s</string>
     <string name="preview_loading">Preparing preview…</string>
+    <string name="preview_set_start">Set start</string>
+    <string name="preview_set_end">Set end</string>
     <string name="filename_label">Filename</string>
+    <string name="clear_filename">Clear filename</string>
     <string name="filename_media_hint">Optional. Leave blank to use the source title.</string>
     <string name="filename_file_hint">Optional. Leave blank to use the server filename.</string>
     <string name="default_quality_hint">Detect formats to choose a specific stream. Default: %1$s.</string>
@@ -84,7 +87,6 @@
     <string name="filters_toggle">Filters</string>
     <string name="filters_active">Filters (%1$d)</string>
     <string name="filters_reset">Reset</string>
-    <string name="home_view_all">View all</string>
     <string name="clear_history_short">Clear</string>
     <string name="history_empty_title">No downloads yet</string>
     <string name="history_empty_hint">Completed, failed and cancelled downloads appear here.</string>
@@ -155,7 +157,6 @@
     <string name="engine_starting">Preparing…</string>
     <string name="engine_unavailable">Unavailable</string>
     <string name="engine_chip">yt-dlp · %1$s</string>
-    <string name="update_now">Update</string>
 
     <string name="ytdlp_title">Media engine</string>
     <string name="ytdlp_bundled">Bundled release</string>
@@ -258,14 +259,14 @@
     <string name="about_footer">MyDownloader is distributed under GPL-3.0 because it includes youtubedl-android.</string>
 
     <string name="format_audio">audio</string>
+    <string name="format_mp3">MP3</string>
     <string name="format_unknown">unknown</string>
     <string name="format_video_audio">Video + audio</string>
     <string name="format_audio_added">audio added automatically</string>
     <string name="format_audio_only">Audio only</string>
     <string name="format_size_unknown">size unknown</string>
-    <string name="format_badge_audio">AUD</string>
     <string name="dialog_formats_title">Choose source format</string>
-    <string name="dialog_formats_subtitle">Pick the exact stream. Video-only choices are paired with the best audio automatically.</string>
+    <string name="dialog_formats_subtitle">Pick the exact stream. Video-only choices are paired with the best audio; audio choices are converted to MP3.</string>
     <string name="dialog_close">Close</string>
     <string name="format_bitrate">%1$d kbps</string>
 

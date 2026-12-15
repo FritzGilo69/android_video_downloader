@@ -671,48 +671,18 @@ private fun DownloaderScreen(
                                     stringResource(R.string.app_name),
                                     style = MaterialTheme.typography.titleMedium
                                 )
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    val dotColor = when (state.engine) {
-                                        EngineState.Ready -> Color(0xFF22C55E)
-                                        is EngineState.Failed -> MaterialTheme.colorScheme.error
-                                        else -> Color(0xFFF59E0B)
-                                    }
-                                    val engineText = when (state.engine) {
-                                        EngineState.Ready -> stringResource(R.string.engine_ready)
-                                        is EngineState.Failed -> stringResource(R.string.engine_unavailable)
-                                        else -> stringResource(R.string.engine_starting)
-                                    }
-                                    Box(
-                                        Modifier
-                                            .size(6.dp)
-                                            .clip(CircleShape)
-                                            .background(dotColor)
-                                    )
-                                    Text(
-                                        "$engineText · ${stringResource(R.string.about_privacy)}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
+                                Text(
+                                    stringResource(R.string.about_privacy),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     },
                     actions = {}
                 )
-                if (state.engine is EngineState.Idle ||
-                    state.engine is EngineState.Initializing
-                ) {
-                    LinearProgressIndicator(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(2.dp)
-                    )
-                }
             }
         }
     ) { padding ->
@@ -806,99 +776,6 @@ private fun DownloaderScreen(
                         ))
                 ) {
                     item { StatusLine(status = state.status, busy = state.detecting) }
-                }
-
-                if (state.history.isNotEmpty()) {
-                    item {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                            ),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                        ) {
-                            Column(Modifier.padding(vertical = 8.dp)) {
-                                Row(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        stringResource(R.string.recent_downloads),
-                                        style = MaterialTheme.typography.titleSmall
-                                    )
-                                    Spacer(Modifier.weight(1f))
-                                    TextButton(
-                                        onClick = onOpenDownloads,
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                                    ) {
-                                        Text(
-                                            stringResource(R.string.home_view_all),
-                                            style = MaterialTheme.typography.labelMedium
-                                        )
-                                    }
-                                }
-                                state.history.take(3).forEachIndexed { index, entry ->
-                                    if (index > 0) {
-                                        HorizontalDivider(
-                                            modifier = Modifier.padding(horizontal = 12.dp),
-                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-                                        )
-                                    }
-                                    Row(
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .clickable(onClick = onOpenDownloads)
-                                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Box(
-                                            Modifier
-                                                .size(7.dp)
-                                                .clip(CircleShape)
-                                                .background(historyStatusColor(entry.status))
-                                        )
-                                        Spacer(Modifier.width(8.dp))
-                                        Column(Modifier.weight(1f)) {
-                                            Text(
-                                                entry.fileName.ifBlank { compactUrl(entry.url) },
-                                                style = MaterialTheme.typography.bodySmall,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                historyStatusLabel(entry.status),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                        if (entry.outputUri.isNotBlank() || entry.outputPath.isNotBlank()) {
-                                            IconButton(
-                                                onClick = { openDownloadedFile(context, entry) },
-                                                modifier = Modifier.size(32.dp)
-                                            ) {
-                                                Icon(
-                                                    Icons.Default.PlayArrow,
-                                                    contentDescription = stringResource(R.string.play_download),
-                                                    tint = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                item {
-                    EngineFooter(
-                        state = state,
-                        onUpdate = viewModel::updateYtDlp
-                    )
                 }
             }
         }
@@ -1054,331 +931,346 @@ private fun NewDownloadCard(
 
             AnimatedVisibility(visible = detected) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    DetectionPreviewCard(state = state)
+                    DetectionPreviewCard(
+                        state = state,
+                        onSetTrimStart = onTrimStart,
+                        onSetTrimEnd = onTrimEnd
+                    )
                     HorizontalDivider(
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
                     )
-                }
-            }
 
-            if (state.detectedMode == DownloadMode.File) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Description, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        stringResource(R.string.file_detected),
-                        style = MaterialTheme.typography.labelLarge
+                    if (state.detectedMode == DownloadMode.File) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Description, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                stringResource(R.string.file_detected),
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
+                    } else {
+                        SectionLabel(stringResource(R.string.output_section))
+                    }
+
+                    if (state.detectedMode != DownloadMode.File) SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        SegmentedButton(
+                            selected = !state.audio && !state.fileMode,
+                            onClick = { onSetAudio(false) },
+                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3),
+                            icon = {
+                                Icon(
+                                    Icons.Default.Movie,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            },
+                            label = {
+                                Text(
+                                    stringResource(R.string.video),
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
+                        )
+                        SegmentedButton(
+                            selected = state.audio && !state.fileMode,
+                            onClick = { onSetAudio(true) },
+                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3),
+                            icon = {
+                                Icon(
+                                    Icons.Default.MusicNote,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            },
+                            label = {
+                                Text(
+                                    stringResource(R.string.audio_mp3),
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
+                        )
+                        SegmentedButton(
+                            selected = state.fileMode,
+                            onClick = { onSetFileMode(true) },
+                            shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3),
+                            icon = {
+                                Icon(
+                                    Icons.Default.Download,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            },
+                            label = {
+                                Text(
+                                    stringResource(R.string.file_download),
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
+                        )
+                    }
+
+                    OutlinedTextField(
+                        value = state.fileName,
+                        onValueChange = onFileNameChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.filename_label)) },
+                        supportingText = {
+                            Text(
+                                stringResource(
+                                    if (state.fileMode) R.string.filename_file_hint
+                                    else R.string.filename_media_hint
+                                ),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        },
+                        trailingIcon = {
+                            if (state.fileName.isNotBlank()) {
+                                IconButton(onClick = { onFileNameChange("") }) {
+                                    Icon(
+                                        Icons.Default.Close,
+                                        contentDescription = stringResource(R.string.clear_filename),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(10.dp),
+                        textStyle = MaterialTheme.typography.bodyMedium
                     )
-                }
-            } else {
-                SectionLabel(stringResource(R.string.output_section))
-            }
 
-            if (state.detectedMode != DownloadMode.File) SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                SegmentedButton(
-                    selected = !state.audio && !state.fileMode,
-                    onClick = { onSetAudio(false) },
-                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3),
-                    icon = {
-                        Icon(
-                            Icons.Default.Movie,
-                            contentDescription = null,
-                            modifier = Modifier.size(14.dp)
-                        )
-                    },
-                    label = {
+                    if (state.availableBytes > 0L) {
                         Text(
-                            stringResource(R.string.video),
-                            style = MaterialTheme.typography.labelLarge
+                            storageEstimateLabel(state),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (state.estimatedBytes > 0L &&
+                                state.availableBytes < state.estimatedBytes
+                            ) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
                         )
                     }
-                )
-                SegmentedButton(
-                    selected = state.audio && !state.fileMode,
-                    onClick = { onSetAudio(true) },
-                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3),
-                    icon = {
-                        Icon(
-                            Icons.Default.MusicNote,
-                            contentDescription = null,
-                            modifier = Modifier.size(14.dp)
-                        )
-                    },
-                    label = {
-                        Text(
-                            stringResource(R.string.audio_mp3),
-                            style = MaterialTheme.typography.labelLarge
+
+                    if (!state.fileMode) FormatSummaryRow(
+                        state = state,
+                        defaultQuality = state.qualityLimit,
+                        selected = selected,
+                        onOpenPicker = onOpenPicker
+                    )
+
+                    if (!state.fileMode && !state.audio) {
+                        QualityLimitRow(
+                            quality = state.qualityLimit,
+                            onSelect = onSetQualityLimit
                         )
                     }
-                )
-                SegmentedButton(
-                    selected = state.fileMode,
-                    onClick = { onSetFileMode(true) },
-                    shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3),
-                    icon = {
+
+                    if (!state.fileMode) HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                    )
+
+                    if (!state.fileMode) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(onClick = onToggleTrim)
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Default.ContentCut,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                stringResource(R.string.trim_title),
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                trimSummary,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Icon(
+                                if (trimExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                contentDescription = stringResource(
+                                    if (trimExpanded) R.string.collapse_section
+                                    else R.string.expand_section
+                                ),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        AnimatedVisibility(trimExpanded) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    stringResource(R.string.trim_help),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                if (state.durationSeconds > 1L) {
+                                    val parsedStartSec = (DownloadRules.parseTimeToSeconds(state.trimStart) ?: 0L)
+                                        .coerceIn(0L, state.durationSeconds - 1L)
+                                    val parsedEndSec = (DownloadRules.parseTimeToSeconds(state.trimEnd) ?: state.durationSeconds)
+                                        .coerceIn(parsedStartSec + 1L, state.durationSeconds)
+                                    TrimFlagSeekBar(
+                                        durationSeconds = state.durationSeconds,
+                                        startSeconds = parsedStartSec,
+                                        endSeconds = parsedEndSec,
+                                        onStartChange = onTrimStart,
+                                        onEndChange = onTrimEnd
+                                    )
+                                    Text(
+                                        stringResource(
+                                            R.string.trim_total,
+                                            formatDuration((parsedEndSec - parsedStartSec).coerceAtLeast(0L))
+                                        ),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedTextField(
+                                        value = state.trimStart,
+                                        onValueChange = onTrimStart,
+                                        modifier = Modifier.weight(1f),
+                                        label = {
+                                            Text(stringResource(R.string.trim_start_label))
+                                        },
+                                        placeholder = { Text("0:00") },
+                                        singleLine = true,
+                                        shape = RoundedCornerShape(9.dp),
+                                        textStyle = MaterialTheme.typography.bodyMedium,
+                                        keyboardOptions = KeyboardOptions(
+                                            keyboardType = KeyboardType.Ascii
+                                        )
+                                    )
+                                    OutlinedTextField(
+                                        value = state.trimEnd,
+                                        onValueChange = onTrimEnd,
+                                        modifier = Modifier.weight(1f),
+                                        label = {
+                                            Text(stringResource(R.string.trim_end_label))
+                                        },
+                                        placeholder = { Text("1:30") },
+                                        singleLine = true,
+                                        shape = RoundedCornerShape(9.dp),
+                                        textStyle = MaterialTheme.typography.bodyMedium,
+                                        keyboardOptions = KeyboardOptions(
+                                            keyboardType = KeyboardType.Ascii
+                                        )
+                                    )
+                                }
+                                parsedTrim.exceptionOrNull()?.let { failure ->
+                                    val res = (failure as? TrimRangeException)
+                                        ?.let { DownloadStatusText.trimErrorRes(it.error) }
+                                    val trimMsg = res?.let { stringResource(it) } ?: failure.message
+                                    if (trimMsg != null) {
+                                        Text(
+                                            trimMsg,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                    }
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                                ) {
+                                    Row(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Bolt,
+                                            contentDescription = null,
+                                            tint = if (!state.exactCut) MaterialTheme.colorScheme.tertiary else Color(0xFFF59E0B),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(
+                                                stringResource(
+                                                    if (state.exactCut) R.string.trim_exact_cut
+                                                    else R.string.trim_fast_cut
+                                                ),
+                                                style = MaterialTheme.typography.labelLarge
+                                            )
+                                            Text(
+                                                stringResource(
+                                                    if (state.exactCut) R.string.trim_exact_cut_desc
+                                                    else R.string.trim_fast_cut_desc
+                                                ),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Switch(
+                                            checked = state.exactCut,
+                                            onCheckedChange = onExactCut
+                                        )
+                                    }
+                                }
+                                if (state.trimStart.isNotBlank() || state.trimEnd.isNotBlank()) {
+                                    TextButton(
+                                        onClick = onResetTrim,
+                                        contentPadding = PaddingValues(
+                                            horizontal = 6.dp,
+                                            vertical = 0.dp
+                                        )
+                                    ) {
+                                        Text(
+                                            stringResource(R.string.trim_reset),
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Button(
+                        onClick = onDownload,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp),
+                        enabled = DownloadRules.isHttpUrl(state.url) &&
+                            (state.fileMode || state.engine !is EngineState.Failed) &&
+                            !state.detecting,
+                        shape = RoundedCornerShape(11.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp)
+                    ) {
                         Icon(
                             Icons.Default.Download,
                             contentDescription = null,
-                            modifier = Modifier.size(14.dp)
+                            modifier = Modifier.size(18.dp)
                         )
-                    },
-                    label = {
+                        Spacer(Modifier.width(8.dp))
                         Text(
-                            stringResource(R.string.file_download),
-                            style = MaterialTheme.typography.labelLarge
+                            stringResource(R.string.start_download),
+                            style = MaterialTheme.typography.titleSmall
                         )
-                    }
-                )
-            }
-
-            OutlinedTextField(
-                value = state.fileName,
-                onValueChange = onFileNameChange,
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.filename_label)) },
-                supportingText = {
-                    Text(
-                        stringResource(
-                            if (state.fileMode) R.string.filename_file_hint
-                            else R.string.filename_media_hint
-                        ),
-                        style = MaterialTheme.typography.labelSmall
-                    )
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(10.dp),
-                textStyle = MaterialTheme.typography.bodyMedium
-            )
-
-            if (state.availableBytes > 0L) {
-                Text(
-                    storageEstimateLabel(state),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (state.estimatedBytes > 0L &&
-                        state.availableBytes < state.estimatedBytes
-                    ) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                )
-            }
-
-            if (!state.fileMode) FormatSummaryRow(
-                state = state,
-                defaultQuality = state.qualityLimit,
-                selected = selected,
-                onOpenPicker = onOpenPicker
-            )
-
-            if (!state.fileMode && !state.audio) {
-                QualityLimitRow(
-                    quality = state.qualityLimit,
-                    onSelect = onSetQualityLimit
-                )
-            }
-
-            if (!state.fileMode) HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-            )
-
-            if (!state.fileMode) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(onClick = onToggleTrim)
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        Icons.Default.ContentCut,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        stringResource(R.string.trim_title),
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        trimSummary,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Icon(
-                        if (trimExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                        contentDescription = stringResource(
-                            if (trimExpanded) R.string.collapse_section
-                            else R.string.expand_section
-                        ),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-                AnimatedVisibility(trimExpanded) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            stringResource(R.string.trim_help),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        if (state.durationSeconds > 1L) {
-                            val parsedStartSec = (DownloadRules.parseTimeToSeconds(state.trimStart) ?: 0L)
-                                .coerceIn(0L, state.durationSeconds - 1L)
-                            val parsedEndSec = (DownloadRules.parseTimeToSeconds(state.trimEnd) ?: state.durationSeconds)
-                                .coerceIn(parsedStartSec + 1L, state.durationSeconds)
-                            TrimFlagSeekBar(
-                                durationSeconds = state.durationSeconds,
-                                startSeconds = parsedStartSec,
-                                endSeconds = parsedEndSec,
-                                onStartChange = onTrimStart,
-                                onEndChange = onTrimEnd
-                            )
+                        if (selected != null && !state.fileMode) {
+                            Spacer(Modifier.weight(1f))
                             Text(
-                                stringResource(
-                                    R.string.trim_total,
-                                    formatDuration((parsedEndSec - parsedStartSec).coerceAtLeast(0L))
-                                ),
+                                formatShortLabel(selected),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.16f))
+                                    .padding(horizontal = 7.dp, vertical = 2.dp)
                             )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
-                                value = state.trimStart,
-                                onValueChange = onTrimStart,
-                                modifier = Modifier.weight(1f),
-                                label = {
-                                    Text(stringResource(R.string.trim_start_label))
-                                },
-                                placeholder = { Text("0:00") },
-                                singleLine = true,
-                                shape = RoundedCornerShape(9.dp),
-                                textStyle = MaterialTheme.typography.bodyMedium,
-                                keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.Ascii
-                                )
-                            )
-                            OutlinedTextField(
-                                value = state.trimEnd,
-                                onValueChange = onTrimEnd,
-                                modifier = Modifier.weight(1f),
-                                label = {
-                                    Text(stringResource(R.string.trim_end_label))
-                                },
-                                placeholder = { Text("1:30") },
-                                singleLine = true,
-                                shape = RoundedCornerShape(9.dp),
-                                textStyle = MaterialTheme.typography.bodyMedium,
-                                keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.Ascii
-                                )
-                            )
-                        }
-                        parsedTrim.exceptionOrNull()?.let { failure ->
-                            val res = (failure as? TrimRangeException)
-                                ?.let { DownloadStatusText.trimErrorRes(it.error) }
-                            val trimMsg = res?.let { stringResource(it) } ?: failure.message
-                            if (trimMsg != null) {
-                                Text(
-                                    trimMsg,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                            }
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh
-                        ) {
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    Icons.Default.Bolt,
-                                    contentDescription = null,
-                                    tint = if (!state.exactCut) MaterialTheme.colorScheme.tertiary else Color(0xFFF59E0B),
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        stringResource(
-                                            if (state.exactCut) R.string.trim_exact_cut
-                                            else R.string.trim_fast_cut
-                                        ),
-                                        style = MaterialTheme.typography.labelLarge
-                                    )
-                                    Text(
-                                        stringResource(
-                                            if (state.exactCut) R.string.trim_exact_cut_desc
-                                            else R.string.trim_fast_cut_desc
-                                        ),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Switch(
-                                    checked = state.exactCut,
-                                    onCheckedChange = onExactCut
-                                )
-                            }
-                        }
-                        if (state.trimStart.isNotBlank() || state.trimEnd.isNotBlank()) {
-                            TextButton(
-                                onClick = onResetTrim,
-                                contentPadding = PaddingValues(
-                                    horizontal = 6.dp,
-                                    vertical = 0.dp
-                                )
-                            ) {
-                                Text(
-                                    stringResource(R.string.trim_reset),
-                                    style = MaterialTheme.typography.labelMedium
-                                )
-                            }
                         }
                     }
-                }
-            }
-
-            Button(
-                onClick = onDownload,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(46.dp),
-                enabled = DownloadRules.isHttpUrl(state.url) &&
-                    (state.fileMode || state.engine !is EngineState.Failed) &&
-                    !state.detecting,
-                shape = RoundedCornerShape(11.dp),
-                contentPadding = PaddingValues(horizontal = 14.dp)
-            ) {
-                Icon(
-                    Icons.Default.Download,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    stringResource(R.string.start_download),
-                    style = MaterialTheme.typography.titleSmall
-                )
-                if (selected != null && !state.fileMode) {
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        formatShortLabel(selected),
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.16f))
-                            .padding(horizontal = 7.dp, vertical = 2.dp)
-                    )
                 }
             }
         }
@@ -1485,7 +1377,11 @@ private fun TrimFlagSeekBar(
 }
 
 @Composable
-private fun DetectionPreviewCard(state: DownloaderUiState) {
+private fun DetectionPreviewCard(
+    state: DownloaderUiState,
+    onSetTrimStart: (String) -> Unit,
+    onSetTrimEnd: (String) -> Unit
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
@@ -1507,7 +1403,9 @@ private fun DetectionPreviewCard(state: DownloaderUiState) {
                     } else {
                         state.videoPreviewUrl.ifBlank { state.audioPreviewUrl }
                     },
-                    video = state.detectedMode == DownloadMode.Video && !state.audio
+                    video = state.detectedMode == DownloadMode.Video && !state.audio,
+                    onSetTrimStart = onSetTrimStart,
+                    onSetTrimEnd = onSetTrimEnd
                 )
                 null -> Unit
             }
@@ -1553,7 +1451,9 @@ private fun FilePreview(state: DownloaderUiState) {
 private fun MediaPreview(
     state: DownloaderUiState,
     url: String,
-    video: Boolean
+    video: Boolean,
+    onSetTrimStart: (String) -> Unit,
+    onSetTrimEnd: (String) -> Unit
 ) {
     Text(
         stringResource(if (video) R.string.video_preview else R.string.audio_preview),
@@ -1584,7 +1484,10 @@ private fun MediaPreview(
         VideoPreviewPlayer(
             url = url,
             startSeconds = DownloadRules.parseTimeToSeconds(state.trimStart) ?: 0L,
-            endSeconds = DownloadRules.parseTimeToSeconds(state.trimEnd) ?: state.durationSeconds
+            endSeconds = DownloadRules.parseTimeToSeconds(state.trimEnd) ?: state.durationSeconds,
+            totalSeconds = state.durationSeconds,
+            onSetTrimStart = onSetTrimStart,
+            onSetTrimEnd = onSetTrimEnd
         )
     } else {
         AudioPreviewPlayer(
@@ -1596,19 +1499,34 @@ private fun MediaPreview(
 }
 
 @Composable
-private fun VideoPreviewPlayer(url: String, startSeconds: Long, endSeconds: Long) {
+private fun VideoPreviewPlayer(
+    url: String,
+    startSeconds: Long,
+    endSeconds: Long,
+    totalSeconds: Long,
+    onSetTrimStart: (String) -> Unit,
+    onSetTrimEnd: (String) -> Unit
+) {
     val context = LocalContext.current
     val videoView = remember(url) { VideoView(context) }
     var playing by remember(url) { mutableStateOf(false) }
     var streamError by remember(url) { mutableStateOf(false) }
     var positionSeconds by remember(url) { mutableStateOf(startSeconds) }
+    var durationSeconds by remember(url) {
+        mutableStateOf(maxOf(totalSeconds, endSeconds, startSeconds + 1L, 1L))
+    }
     val startMs = startSeconds.coerceAtLeast(0L) * 1000L
     val endMs = if (endSeconds > 0L) endSeconds * 1000L else Long.MAX_VALUE
 
     DisposableEffect(url, startMs, endMs) {
+        playing = false
         streamError = false
+        positionSeconds = startSeconds
         videoView.setVideoURI(url.toUri())
-        videoView.setOnPreparedListener {
+        videoView.setOnPreparedListener { media ->
+            if (media.duration > 0) {
+                durationSeconds = media.duration / 1000L
+            }
             videoView.seekTo(startMs.toInt().coerceAtMost(Int.MAX_VALUE))
         }
         videoView.setOnErrorListener { _, _, _ ->
@@ -1671,16 +1589,59 @@ private fun VideoPreviewPlayer(url: String, startSeconds: Long, endSeconds: Long
                 tint = MaterialTheme.colorScheme.primary
             )
         }
+        Slider(
+            value = positionSeconds.toFloat().coerceIn(0f, durationSeconds.toFloat()),
+            onValueChange = { value ->
+                positionSeconds = value.roundToLong().coerceIn(0L, durationSeconds)
+                if (positionSeconds * 1000L <= Int.MAX_VALUE) {
+                    videoView.seekTo((positionSeconds * 1000L).toInt())
+                }
+            },
+            valueRange = 0f..durationSeconds.toFloat(),
+            modifier = Modifier.weight(1f)
+        )
         Text(
             stringResource(R.string.preview_time, formatDuration(positionSeconds)),
-            style = MaterialTheme.typography.bodySmall
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(start = 6.dp)
         )
-        Spacer(Modifier.weight(1f))
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             stringResource(R.string.preview_range, formatDuration(startSeconds), formatDuration(endSeconds)),
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
         )
+        TextButton(
+            onClick = {
+                onSetTrimStart(
+                    positionSeconds.coerceIn(0L, (endSeconds - 1L).coerceAtLeast(0L)).toString()
+                )
+            },
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+        ) {
+            Text(
+                stringResource(R.string.preview_set_start),
+                style = MaterialTheme.typography.labelMedium
+            )
+        }
+        TextButton(
+            onClick = {
+                onSetTrimEnd(
+                    positionSeconds
+                        .coerceAtLeast(startSeconds + 1L)
+                        .coerceAtMost(durationSeconds)
+                        .toString()
+                )
+            },
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+        ) {
+            Text(
+                stringResource(R.string.preview_set_end),
+                style = MaterialTheme.typography.labelMedium
+            )
+        }
     }
 }
 
@@ -2390,94 +2351,6 @@ private fun HistoryRow(
                     leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) }
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun EngineFooter(
-    state: DownloaderUiState,
-    onUpdate: () -> Unit
-) {
-    val engineLabel = when (state.engine) {
-        EngineState.Ready -> stringResource(R.string.engine_ready)
-        is EngineState.Failed -> stringResource(R.string.engine_unavailable)
-        else -> stringResource(R.string.engine_starting)
-    }
-    val engineColor = when (state.engine) {
-        EngineState.Ready -> Color(0xFF43A047)
-        is EngineState.Failed -> MaterialTheme.colorScheme.error
-        else -> Color(0xFFFFA000)
-    }
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
-        Column(
-            Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        stringResource(R.string.ytdlp_title),
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(engineColor)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            "$engineLabel · " + stringResource(
-                                R.string.engine_chip,
-                                state.ytDlpVersion
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-                if (state.updatingYtDlp) {
-                    CircularProgressIndicator(
-                        Modifier
-                            .padding(end = 8.dp)
-                            .size(18.dp),
-                        strokeWidth = 2.dp
-                    )
-                } else {
-                    TextButton(onClick = onUpdate) {
-                        Icon(
-                            Icons.Default.Refresh,
-                            contentDescription = null,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            stringResource(R.string.update_now),
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    }
-                }
-            }
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-            )
-            Text(
-                stringResource(R.string.limits),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
     }
 }

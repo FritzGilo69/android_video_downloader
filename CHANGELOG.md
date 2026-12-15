@@ -31,6 +31,15 @@ All notable changes to this project are documented here. The format follows
 
 - Removed the Internet Search tab and its web/Media providers; the app is now
   focused exclusively on downloading links you share or paste.
+- Home is now source-first: it shows only the link field, Paste and Detect
+  formats until media is detected, then reveals the download options, and
+  returns to the compact state after a completed download.
+- Media-engine status and yt-dlp updates now live only in Settings.
+- The filename field has a clear button, and the video preview has a seekbar
+  with Set start / Set end actions for the trim range.
+- The format picker collapses provider duplicates to one video choice per
+  resolution (plus 60fps variants) and one audio choice per codec family.
+  Audio choices are labelled MP3 because downloads are always converted to MP3.
 - Removed the duplicate Settings gear in the Home top bar; the Settings bottom
   tab is the single entry point.
 - Version metadata moved to `version.properties`; dependencies moved to

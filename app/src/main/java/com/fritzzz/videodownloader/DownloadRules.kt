@@ -142,6 +142,68 @@ object DownloadRules {
         }
     }
 
+    /**
+     * Groups audio source streams by codec family so the picker shows a handful
+     * of choices instead of every container/bitrate variant. The app always
+     * converts the chosen source to MP3, so the source family is all that matters.
+     */
+    fun audioFormatFamily(extension: String?, codec: String?): String {
+        val normalizedCodec = codec.orEmpty().lowercase(java.util.Locale.US)
+        val normalizedExtension = extension.orEmpty().lowercase(java.util.Locale.US)
+        return when {
+            normalizedCodec.contains("mp3") || normalizedExtension == "mp3" -> "mp3"
+            normalizedCodec.contains("opus") || normalizedExtension == "opus" -> "opus"
+            normalizedCodec.contains("vorbis") || normalizedExtension == "ogg" -> "vorbis"
+            normalizedCodec.contains("aac") ||
+                normalizedCodec.startsWith("mp4a") ||
+                normalizedExtension == "m4a" ||
+                normalizedExtension == "aac" -> "aac"
+            normalizedExtension.isNotBlank() -> normalizedExtension
+            normalizedCodec.isNotBlank() -> normalizedCodec
+            else -> "other"
+        }
+    }
+
+    /**
+     * Collapses raw provider formats into a short, deterministic list:
+     * one video entry per resolution (and 60fps bucket) and one audio entry per
+     * codec family. The app converts audio to MP3, so container/bitrate
+     * duplicates from the provider are not useful choices.
+     */
+    fun reduceFormatChoices(choices: List<FormatChoice>): List<FormatChoice> {
+        return choices.groupBy { choice ->
+            if (choice.hasVideo) {
+                "video-${choice.height}-${if (choice.fps >= 50) "hfr" else "std"}"
+            } else {
+                "audio-" + audioFormatFamily(choice.extension, choice.audioCodec)
+            }
+        }.values.map { group ->
+            val best = if (group.first().hasVideo) {
+                group.maxWithOrNull(
+                    compareBy<FormatChoice> { it.hasAudio }
+                        .thenBy { it.extension.equals("mp4", ignoreCase = true) }
+                        .thenBy {
+                            it.videoCodec?.startsWith("avc", ignoreCase = true) == true
+                        }
+                        .thenBy { it.bitrateKbps }
+                        .thenBy { it.sizeBytes }
+                )
+            } else {
+                group.maxWithOrNull(
+                    compareBy<FormatChoice> { it.bitrateKbps }
+                        .thenBy { it.sizeBytes }
+                )
+            }
+            best ?: group.first()
+        }.sortedWith(
+            compareByDescending<FormatChoice> { it.hasVideo }
+                .thenByDescending { it.height }
+                .thenByDescending { it.bitrateKbps }
+                .thenByDescending { it.hasAudio }
+                .thenBy { it.id }
+        )
+    }
+
     fun friendlyErrorMessage(raw: String?, unknownFallback: String = "Unknown error"): String {
         val firstLine = raw.orEmpty()
             .lineSequence()

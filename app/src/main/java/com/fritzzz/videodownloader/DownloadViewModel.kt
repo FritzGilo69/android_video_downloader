@@ -444,26 +444,7 @@ class DownloadViewModel(
                         directUrl = format.directUrl,
                         mimeType = format.mimeType
                     )
-                }.groupBy { choice ->
-                    if (!choice.hasVideo) {
-                        "audio-${choice.bitrateKbps}-${choice.extension}-${choice.audioCodec}"
-                    } else {
-                        "video-${choice.height}-${choice.fps}-${choice.extension}-" +
-                            "${choice.videoCodec}-${choice.audioCodec}"
-                    }
-                }.values.map { group ->
-                    group.maxWithOrNull(
-                        compareBy<FormatChoice> { it.hasAudio }
-                            .thenBy { it.sizeBytes }
-                            .thenBy { it.bitrateKbps }
-                    ) ?: group.first()
-                }
-                    .sortedWith(
-                        compareByDescending<FormatChoice> { it.hasVideo }
-                            .thenByDescending { it.height }
-                            .thenByDescending { it.hasAudio }
-                            .thenBy { it.id }
-                    )
+                }.let(DownloadRules::reduceFormatChoices)
 
                 val suggestedFileName = _ui.value.fileName.ifBlank {
                     DownloadRules.sanitizeFileName(info.title)
@@ -758,9 +739,13 @@ class DownloadViewModel(
         savedStateHandle[KEY_TRIM_START] = ""
         savedStateHandle[KEY_TRIM_END] = ""
         savedStateHandle[KEY_FORMAT_ID] = ""
+        savedStateHandle[KEY_FILE_MODE] = false
+        savedStateHandle[KEY_AUDIO] = AppSettings.defaultAudio.value
         _ui.update {
             it.copy(
                 url = "",
+                audio = AppSettings.defaultAudio.value,
+                fileMode = false,
                 fileName = "",
                 trimStart = "",
                 trimEnd = "",

@@ -926,6 +926,11 @@ private fun EngineSettingsCard(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            Text(
+                stringResource(R.string.limits),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             if (updateStatus.isNotBlank()) {
                 Text(
                     updateStatus,

@@ -35,8 +35,7 @@ internal fun formatHeadline(format: FormatChoice): String {
             if (format.fps > 0) append(" · ").append(format.fps).append(" fps")
         }
 
-        !format.hasVideo -> format.extension?.uppercase(Locale.US)
-            ?: stringResource(R.string.format_badge_audio)
+        !format.hasVideo -> stringResource(R.string.format_mp3)
 
         else -> format.note ?: stringResource(R.string.format_unknown)
     }
@@ -46,7 +45,7 @@ internal fun formatHeadline(format: FormatChoice): String {
 internal fun formatKind(format: FormatChoice): String = stringResource(
     when {
         format.hasVideo -> R.string.format_video_audio
-        else -> R.string.format_audio_only
+        else -> R.string.audio_mp3
     }
 )
 
@@ -75,8 +74,7 @@ internal fun formatDetail(format: FormatChoice): String {
 @Composable
 internal fun formatBadgeText(format: FormatChoice): String = when {
     format.height > 0 -> "${format.height}p"
-    !format.hasVideo -> format.extension?.uppercase(Locale.US)
-        ?: stringResource(R.string.format_badge_audio)
+    !format.hasVideo -> stringResource(R.string.format_mp3)
 
     else -> stringResource(R.string.format_unknown)
 }
@@ -84,8 +82,7 @@ internal fun formatBadgeText(format: FormatChoice): String = when {
 @Composable
 internal fun formatShortLabel(format: FormatChoice): String = when {
     format.height > 0 -> "${format.height}p"
-    !format.hasVideo -> format.extension?.uppercase(Locale.US)
-        ?: stringResource(R.string.format_badge_audio)
+    !format.hasVideo -> stringResource(R.string.format_mp3)
 
     else -> format.note ?: stringResource(R.string.format_unknown)
 }
